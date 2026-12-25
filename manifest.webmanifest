@@ -1,0 +1,11 @@
+{
+  "name": "Content Manager",
+  "short_name": "Content Manager",
+  "description": "Premium creator command center",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#080b16",
+  "theme_color": "#080b16",
+  "icons": []
+}
