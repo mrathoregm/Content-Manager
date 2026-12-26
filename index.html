@@ -100,28 +100,41 @@ $('copyProduction').onclick=()=>{const value=$('productionOutput').value;if(!val
 
 $('aiAutopilot').onclick=async()=>{
  const topic=$('autopilotTopic').value.trim();if(!topic){toast('Enter one content topic to start.');return}
- const button=$('aiAutopilot'),status=$('autopilotStatus'),old=button.textContent;button.disabled=true;button.textContent='✦ Autopilot running…';status.textContent='Step 1/4 · Researching current sources…';
+ const button=$('aiAutopilot'),status=$('autopilotStatus'),old=button.textContent;button.disabled=true;button.textContent='✦ Autopilot running…';
+ let savedResearch=false,savedIdeas=false,savedDraft=false;
  try{
+  status.textContent='Step 1/5 · Researching current India sources…';
   const researchResult=await runCreatorAI('trend_research',topic);if(!researchResult)throw new Error('Research step did not complete.');
-  status.textContent='Step 2/4 · Creating original ideas…';
-  const ideaResult=await runCreatorAI('ideas',topic+'\nUse this research: '+researchResult.output);if(!ideaResult)throw new Error('Idea step did not complete.');
-  status.textContent='Step 3/4 · Writing script and caption…';
-  const scriptResult=await runCreatorAI('script',topic+'\nChoose the strongest original idea from this list and write it: '+ideaResult.output);if(!scriptResult)throw new Error('Script step did not complete.');
-  status.textContent='Step 4/4 · Building storyboard, voiceover and subtitle plan…';
+  status.textContent='Step 2/5 · Creating five separate original ideas…';
+  const ideaResult=await runCreatorAI('ideas',topic+'\nUse this research as context: '+researchResult.output);if(!ideaResult)throw new Error('Idea step did not complete.');
+  const ideaRows=parseAIIdeas(ideaResult.output);if(ideaRows.length!==5)throw new Error('AI did not return exactly five valid ideas. Nothing from this run was saved.');
+  status.textContent='Step 3/5 · Writing the strongest idea as a script and caption…';
+  const ideaContext=ideaRows.map((x,i)=>(i+1)+'. '+x.title+'\nHook: '+x.hook+'\nConcept: '+x.concept+'\nAudience value: '+x.audience_value).join('\n\n');
+  const scriptResult=await runCreatorAI('script',topic+'\nChoose the strongest idea from this five-idea list and write it:\n'+ideaContext);if(!scriptResult)throw new Error('Script step did not complete.');
   const parsed=parseAIScript(scriptResult.output,topic);
-  const productionResult=await runCreatorAI('production_pack',parsed.script);if(!productionResult)throw new Error('Production step did not complete.');
+  if(!parsed.script.trim())throw new Error('The AI script was empty. Please retry.');
+  status.textContent='Step 4/5 · Building storyboard, voiceover and subtitle plan…';
+  const productionResult=await runCreatorAI('production_pack',parsed.script);if(!productionResult)throw new Error('Production pack step did not complete.');
+  status.textContent='Step 5/5 · Checking quality, originality and copyright risks…';
+  const qualityResult=await runCreatorAI('quality_check',parsed.title+'\n\n'+parsed.script+'\n\n'+parsed.caption);if(!qualityResult)throw new Error('Quality-check step did not complete.');
   const sources=researchResult.sources?.length?'\n\nSOURCES\n'+researchResult.sources.map(s=>s.title+' — '+s.url).join('\n'):'';
-  const saves=await Promise.all([
-   db.from('research_briefs').insert({owner_id:user.id,topic,summary:researchResult.output+sources}),
-   db.from('content_ideas').insert({owner_id:user.id,title:'AI ideas: '+topic.slice(0,85),hook:ideaResult.output,platform:['youtube','facebook','instagram'],format:'short_video',status:'idea'}),
-   db.from('content_items').insert({owner_id:user.id,title:parsed.title,script:parsed.script,caption:[parsed.caption,parsed.hashtags].filter(Boolean).join('\n\n'),platforms:['youtube','facebook','instagram'],language:$('language').value||'Hinglish',status:'draft',production_pack:productionResult.output})
-  ]);
-  const failure=saves.find(x=>x.error);if(failure)throw new Error(failure.error.message);
-  $('productionPrompt').value=parsed.script;$('productionOutput').value=productionResult.output;
-  $('autopilotStatus').textContent='Complete · Research, ideas, script, caption and production pack saved. Review before publishing.';
-  toast('Creator Autopilot completed. Your content package is saved.');await refresh();navigate('production');
- }catch(error){status.textContent='Stopped: '+(error.message||'AI task failed. Completed items may already be saved.');toast(error.message||'Autopilot stopped.')}
- finally{button.disabled=false;button.textContent=old}
+  const researchSave=await db.from('research_briefs').insert({owner_id:user.id,topic,summary:researchResult.output+sources});
+  if(researchSave.error)throw new Error('Research was generated but could not be saved: '+researchSave.error.message);
+  savedResearch=true;
+  const ideaRecords=ideaRows.map(x=>({owner_id:user.id,title:x.title,hook:[x.hook&&'Hook: '+x.hook,x.concept&&'Concept: '+x.concept,x.audience_value&&'Audience value: '+x.audience_value].filter(Boolean).join('\n\n'),platform:['youtube','facebook','instagram'],format:(x.format||'Short Video').toLowerCase().replaceAll(' ','_'),status:'idea'}));
+  const ideaSave=await db.from('content_ideas').insert(ideaRecords);
+  if(ideaSave.error)throw new Error('Research saved, but the five ideas could not be saved: '+ideaSave.error.message);
+  savedIdeas=true;
+  const draftSave=await db.from('content_items').insert({owner_id:user.id,title:parsed.title,script:parsed.script,caption:[parsed.caption,parsed.hashtags].filter(Boolean).join('\n\n'),platforms:['youtube','facebook','instagram'],language:$('language').value||'Hinglish',status:'draft',production_pack:productionResult.output,quality_report:qualityResult.output});
+  if(draftSave.error)throw new Error('Research and five ideas saved, but the final draft could not be saved: '+draftSave.error.message);
+  savedDraft=true;
+  $('productionPrompt').value=parsed.script;$('productionOutput').value=productionResult.output;$('qualityOutput').value=qualityResult.output;
+  status.textContent='✓ Complete · Research, five separate ideas, script, production pack and quality report saved.';
+  toast('Creator Autopilot completed. Five ideas and the full reviewed draft are saved.');await refresh();navigate('production');
+ }catch(error){
+  const partial=savedResearch||savedIdeas||savedDraft?' Some earlier steps were saved; check your library before retrying.':'';
+  status.textContent='Stopped: '+(error.message||'AI task failed.')+partial;toast((error.message||'Autopilot stopped.')+partial);
+ }finally{button.disabled=false;button.textContent=old}
 };
 async function refresh(){if(!user)return;const [a,d,c,r]=await Promise.all([db.from('content_ideas').select('*').order('created_at',{ascending:false}),db.from('content_items').select('*').order('updated_at',{ascending:false}),db.from('social_connections').select('*'),db.from('research_briefs').select('*').order('created_at',{ascending:false})]);if(a.error||d.error||c.error||r.error){toast((a.error||d.error||c.error||r.error).message);return}ideas=a.data||[];drafts=d.data||[];research=r.data||[];$('statIdeas').textContent=ideas.length;$('statDrafts').textContent=drafts.filter(x=>['draft','in_review','approved'].includes(x.status)).length;$('statScheduled').textContent=drafts.filter(x=>x.status==='scheduled').length;const connected=(c.data||[]).filter(x=>x.connection_status==='connected');$('statChannels').innerHTML=connected.length+'<span style="font-size:12px;color:#8290ad"> / 3</span>';$('ytStatus').textContent=connected.some(x=>x.platform==='youtube')?'Connected':'Not connected';$('igStatus').textContent=connected.some(x=>x.platform==='instagram')?'Connected':'Not connected';$('fbStatus').textContent=connected.some(x=>x.platform==='facebook')?'Connected':'Not connected';$('ideaCount').textContent=ideas.length+' ideas';renderIdeas();renderDrafts();renderResearch();renderRecent();renderCalendar()}
 function renderIdeas(){const box=$('ideaList'),term=($('ideaSearch')?.value||'').trim().toLowerCase();const visible=ideas.filter(x=>!term||[x.title,x.hook,x.format,(x.platform||[]).join(' ')].join(' ').toLowerCase().includes(term));$('ideaCount').textContent=ideas.length+' ideas';if(!ideas.length){box.innerHTML='<div class="empty"><strong>Your idea library is waiting.</strong>Save your first idea to see it here.</div>';return}if(!visible.length){box.innerHTML='<div class="empty"><strong>No matching ideas.</strong>Try another search term.</div>';return}box.innerHTML=visible.map(x=>'<div class="idea"><div class="ideaIcon">✧</div><div style="flex:1;min-width:0"><h4>'+esc(x.title)+'</h4><p>'+esc(x.hook||'No hook added yet')+' · '+esc((x.platform||[]).join(' + '))+'</p><div style="margin-top:7px"><span class="tag">'+esc(x.status||'idea')+'</span></div><div class="ideaActions"><button class="miniBtn" data-idea-action="use" data-id="'+esc(x.id)+'">Use in script</button><button class="miniBtn" data-idea-action="delete" data-id="'+esc(x.id)+'">Delete</button></div></div></div>').join('')}
