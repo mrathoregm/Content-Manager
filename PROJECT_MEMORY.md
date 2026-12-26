@@ -253,3 +253,10 @@ Before adding another feature, verify the live Creator Autopilot with a signed-i
 - Documentation commit: `d228d0647464db20c6faa21b66685c7b75c62ffe` updates README with the safety workflow and limitations.
 - Not yet browser-tested: run copyright review while signed in; save a draft with PASS/NEEDS_USER_CHOICE/BLOCKED results; verify the review persists after refresh; confirm Approval Queue blocks non-PASS drafts and allows PASS_WITH_DOCUMENTATION drafts.
 - Not yet implemented: actual automatic meme asset insertion into source footage, file-level soundtrack mixing/ducking/fades, final video rendering/export, and verified platform-native audio-library integration. The current AI output is an edit decision/cue sheet only. Copyright screening is not a legal guarantee.
+
+
+- Follow-up frontend commits after the initial safety-gate commit:
+  - `611c382dca974f3d1531148ec2f9653acd5c3d37` — raised the browser AI timeout to 60 seconds to allow the web research + Commons lookup + Gemini request chain, and clarified that the rights review must be saved with the draft.
+  - `63e32f099e41ef108d4c09d5356f6b3603769042` — clears prior copyright review state when starting/saving a different draft to prevent one video's clearance from carrying over to another.
+  - `78584af36f87ca7b41f8d13a7d2f1c6d1695e1c4` — restores the selected Meme & Sound Lab option from saved creator preferences for later production briefs.
+- Latest frontend Pages workflow at the time of this note: run `51972765076` for commit `78584af36f87ca7b41f8d13a7d2f1c6d1695e1c4`; it was in progress/waiting and final outcome must be rechecked. Do not claim this final revision is live until that workflow succeeds.
