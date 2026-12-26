@@ -213,3 +213,20 @@ All 10 public tables were present and RLS-enabled at verification. The table lis
 ## 11. Next recommended checkpoint
 
 Before adding another feature, verify the live Creator Autopilot with a signed-in account and check the AI provider key configuration. The code and Edge Function are deployed, but the presence of the Gemini secret and successful end-to-end AI generation are not yet verified.
+
+
+### 2026-12-26 implementation verification
+- Frontend commit: `be90cbbb979e9903ffbadb4db499f7c96cfc28a2` — `Expand Creator Studio UI with approval, episodic stories, meme sound lab and social hub`.
+- GitHub Pages workflow run: `51971749166`, run #26, completed `success` for the frontend commit.
+- Supabase `creator-ai` Edge Function deployed successfully at version `8` with JWT verification enabled.
+- New AI actions in deployed function: `meme_audio_research` and `series_plan`.
+- `meme_audio_research` searches Google News RSS for India-facing meme/audio terms and asks Gemini to return sourced suggestions and rights notes. It does not have official Instagram/YouTube trending-audio ranking access.
+- `series_plan` asks Gemini for the requested number of connected ~60-second episodes in JSON. Frontend saves each episode as a separate `content_items` draft.
+- Frontend now reads the existing `comment_inbox` table and displays up to 40 newest comments in Social Hub.
+- Frontend reads `social_connections` to show connection status. Metrics remain explicitly marked as awaiting official API sync.
+- Approval Queue can open a draft and change its status to `approved`. This is an internal approval state only; no external post is created or published.
+- Audio preferences and the selected meme/sound recommendation are saved under `creator_settings.preferences`.
+- No schema change or migration was executed.
+- Verification performed: GitHub commit confirmed; GitHub Pages deployment workflow confirmed successful; Supabase Edge Function reported ACTIVE version 8 with both new actions present.
+- Not yet tested: browser interaction on the live site; signed-in Meme & Sound Scout call; series generation and multi-row draft insert; saved audio preference round-trip; approval status update from the UI. These require user-session/browser testing.
+- Still pending: continuous background autopilot/scheduler; actual video rendering and file storage; voice synthesis; editing/export pipeline; official YouTube/Meta OAuth; live platform metrics and comments sync; actual publishing APIs and worker/cron; platform-specific rights-cleared audio integrations.
