@@ -153,7 +153,29 @@ async function runCreatorAI(action,topic){
  const button=$(ids[action]),old=button?.textContent;
  if(button){button.disabled=true;button.textContent='✦ AI is working…'}
  try{
-  const request=db.functions.invoke('creator-ai',{body:{action,topic,language:$('language')?.value||'Hinglish',niche:$('niche')?.value||'',platforms:['youtube','facebook','instagram']}});
+  const payload={action,topic,language:$('language')?.value||'Hinglish',niche:$('niche')?.value||'',platforms:['youtube','facebook','instagram']};
+  if(action==='trend_research'){
+   const {data,error}=await db.functions.invoke('creator-ai',{body:payload});
+   if(error)throw error;
+   if(data?.error)throw new Error(data.error);
+   const jobId=data?.job_id;
+   if(!jobId)throw new Error('Research job did not start correctly. Please retry.');
+   const startedAt=Date.now();
+   while(Date.now()-startedAt<140000){
+    await new Promise(resolve=>setTimeout(resolve,2500));
+    const {data:job,error:pollError}=await db.from('agent_runs').select('status,output,error_message').eq('id',jobId).eq('owner_id',user.id).maybeSingle();
+    if(pollError)throw new Error('Could not check research progress: '+pollError.message);
+    if(!job)throw new Error('Research job was not found in your account.');
+    if(job.status==='completed'){
+     const result=job.output||{};
+     if(!result.output)throw new Error('Research finished but returned an empty report. Please retry.');
+     return result;
+    }
+    if(job.status==='failed')throw new Error(job.error_message||'Trend research could not be completed. Please retry.');
+   }
+   throw new Error('Research is still running longer than expected. Please wait a little and reopen Trend Research; the job may still finish in the background.');
+  }
+  const request=db.functions.invoke('creator-ai',{body:payload});
   const timeout=new Promise((_,reject)=>setTimeout(()=>reject(new Error('AI took longer than 60 seconds. Please retry in a moment.')),60000));
   const {data,error}=await Promise.race([request,timeout]);
   if(error)throw error;if(data?.error)throw new Error(data.error);return data;
