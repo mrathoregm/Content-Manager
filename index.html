@@ -198,17 +198,17 @@ function toLocalDateTime(value){if(!value)return '';const d=new Date(value);retu
 const AI_FUNCTION_URL=SUPABASE_URL+'/functions/v1/creator-ai';
 async function runCreatorAI(action,topic){
  if(!user){toast('Please sign in first.');return null}
- if(!topic||!topic.trim()){toast('Add a topic first.');return null}
+ if(!topic||!topic.trim()){toast('पहले video category चुनें।');return null}
  const ids={trend_research:'aiResearch',ideas:'aiIdeas',script:'aiScript',production_pack:'aiProduction',quality_check:'aiQuality',meme_audio_research:'aiMemeScout',series_plan:'aiSeries',copyright_review:'aiCopyrightReview'};
  const button=$(ids[action]),old=button?.textContent;
  if(button){button.disabled=true;button.textContent='✦ AI is working…'}
  try{
   const activeSection=document.querySelector('.section.active');
   const pageId=(activeSection?.id||'page-overview').replace(/^page-/,'');
-  const pageTitles={overview:'Overview',research:'Trend Research',ideas:'Idea Studio',scripts:'Scripts & Captions',production:'Video Production',calendar:'Publishing Calendar',approval:'Approval Queue',memes:'Meme & Sound Lab',social:'Social Hub',agents:'AI Agents',account:'Account & Security',settings:'Settings'};
-  const sectionRoles={overview:'Creator workspace overview; keep suggestions focused on the creator profile and ongoing video workflow.',research:'Research current web signals for the exact topic and convert only relevant findings into creator opportunities.',ideas:'Generate original video ideas tightly matching the entered topic and creator profile.',scripts:'Write ready-to-record video scripts and captions for the selected creator style.',production:'Prepare a practical home-video production plan, storyboard, voiceover, edit timeline and subtitles for the supplied video topic/script.',memes:'Research topic-relevant meme formats and audio leads; never invent platform rankings or licensing.',social:'Help plan social content and audience engagement; do not post or reply publicly.'};
+  const pageTitles={overview:'Home',ideas:'Choose video',production:'Video studio',calendar:'Publishing calendar',approval:'Review & publish',social:'Channel management',account:'Account & security',settings:'Settings'};
+  const sectionRoles={overview:'Creator dashboard and autonomous video workflow.',ideas:'Start autonomous Hindi video creation from the selected category. Research and choose a topic without asking for typed input.',production:'Complete video production: script, captions, memes, sounds, soundtrack cues, storyboard, edit plan and final video preview.',approval:'Final human review and approval before any public publishing.',calendar:'Publishing schedule and status.',social:'Manage connected channels, comments and post performance.'};
   const siteContext={page_id:pageId,page_title:pageTitles[pageId]||pageId,section_role:sectionRoles[pageId]||'Follow this workspace section and the exact user topic.'};
-  const payload={action,topic,language:$('language')?.value||'Hinglish',niche:$('niche')?.value||'Indian home-video creator: relatable home, family, everyday-life and situational videos',platforms:['youtube','facebook','instagram'],site_context:JSON.stringify(siteContext)};
+  const payload={action,topic,language:'Hindi',niche:'Hindi home-video creator: relatable home, family, everyday-life, comedy, original love stories, tech and general knowledge videos for Indian audience',platforms:['youtube','facebook','instagram'],site_context:JSON.stringify(siteContext)};
   if(action==='trend_research'){
    const {data,error}=await db.functions.invoke('creator-ai',{body:payload});
    if(error)throw error;
@@ -277,42 +277,75 @@ $('fillFreeVideoPrompt').onclick=()=>{const value=$('productionPrompt').value.tr
 $('copyFreeVideoPrompt').onclick=()=>{const value=$('freeVideoPrompt').value.trim();if(!value){toast('Write or load a video prompt first.');return}navigator.clipboard?.writeText(value).then(()=>toast('Video prompt copied.')).catch(()=>toast('Copy is not available in this browser.'))};
 $('copyWanPrompt').onclick=()=>{const value=$('freeVideoPrompt').value.trim();if(!value){toast('Write or load a video prompt first.');return}navigator.clipboard?.writeText(value).then(()=>toast('Prompt copied. Paste it into the Wan 2.2 generator.')).catch(()=>toast('Copy is not available in this browser.'))};
 
+window.selectedVideoCategory=null;
+const videoCategoryPrompts={
+ current_memes:"आज के ताज़ा भारतीय meme culture और relatable Hindi home-video comedy पर original short video बनाओ। सबसे relevant recent meme themes खुद खोजो; कोई unsupported viral claim मत करो।",
+ love_series:"एक original Hindi romantic love-story episode बनाओ। AI खुद नया relatable plot, characters और episode hook चुने; किसी existing film या creator की नकल नहीं।",
+ home_comedy:"Hindi home/family comedy short video बनाओ। घर के रोज़मर्रा के relatable moments से original situational comedy खुद चुनो।",
+ technology:"Indian audience के लिए Hindi tech short video बनाओ। आज की relevant technology, AI या useful app विषयों में से fact-checked विषय खुद चुनो।",
+ general_knowledge:"Hindi GK short video बनाओ। भारत और दुनिया के रोचक प्रश्न/तथ्य authoritative sources से verify करके खुद चुनो।",
+ devotional:"Hindi devotional/inspirational short video बनाओ। सम्मानजनक, तथ्य-सावधान और original presentation खुद तैयार करो।",
+ family_life:"Hindi family and everyday-life short video बनाओ। रिश्तों, घर और जीवन के relatable विषय खुद चुनो।",
+ auto_discover:"आज Indian audience के लिए सबसे उपयोगी और relevant Hindi home-video विषय खुद research करके चुनो। Creator niche से बाहर मत जाना।"
+};
+document.querySelectorAll('[data-video-category]').forEach(card=>card.addEventListener('click',()=>{
+ document.querySelectorAll('[data-video-category]').forEach(x=>x.classList.remove('selected'));
+ card.classList.add('selected');window.selectedVideoCategory=card.dataset.videoCategory;
+ $('autopilotTopic').value=videoCategoryPrompts[window.selectedVideoCategory];
+ $('aiAutopilot').disabled=false;
+ $('autopilotStatus').textContent='चुना गया: '+card.querySelector('b').textContent+' · अब AI खुद research करके पूरा video draft तैयार करेगा।';
+}));
+$('finalVideoFile').addEventListener('change',e=>{
+ const file=e.target.files&&e.target.files[0];if(!file)return;
+ const video=$('finalVideoPreview');if(window.finalVideoObjectUrl)URL.revokeObjectURL(window.finalVideoObjectUrl);
+ window.finalVideoObjectUrl=URL.createObjectURL(file);video.src=window.finalVideoObjectUrl;video.style.display='block';
+ $('finalVideoStatus').textContent='Preview ready: '+file.name+' · '+(file.size/1024/1024).toFixed(1)+' MB. इसे पूरा देखकर ही Review & Publish में approval दें।';
+});
 $('aiAutopilot').onclick=async()=>{
- const topic=$('autopilotTopic').value.trim();if(!topic){toast('Enter one content topic to start.');return}
- const button=$('aiAutopilot'),status=$('autopilotStatus'),old=button.textContent;button.disabled=true;button.textContent='✦ Autopilot running…';
+ const category=window.selectedVideoCategory,topic=videoCategoryPrompts[category];
+ if(!category||!topic){toast('पहले video category चुनें।');return}
+ const button=$('aiAutopilot'),status=$('autopilotStatus'),old=button.textContent;button.disabled=true;button.textContent='✦ AI वीडियो तैयार कर रहा है…';
  let savedResearch=false,savedIdeas=false,savedDraft=false;
  try{
-  status.textContent='Step 1/5 · Researching current India sources…';
-  const researchResult=await runCreatorAI('trend_research',topic);if(!researchResult)throw new Error('Research step did not complete.');
-  status.textContent='Step 2/5 · Creating five separate original ideas…';
-  const ideaResult=await runCreatorAI('ideas',topic+'\nUse this research as context: '+researchResult.output);if(!ideaResult)throw new Error('Idea step did not complete.');
-  const ideaRows=parseAIIdeas(ideaResult.output);if(ideaRows.length!==5)throw new Error('AI did not return exactly five valid ideas. Nothing from this run was saved.');
-  status.textContent='Step 3/5 · Writing the strongest idea as a script and caption…';
+  const categoryCard=document.querySelector('[data-video-category="'+category+'"]');
+  const categoryLabel=categoryCard?categoryCard.querySelector('b').textContent:category;
+  $('memeTopic').value=topic;$('memeType').value='both';
+  status.textContent='चरण 1/7 · AI वेब पर ताज़ा और category-specific जानकारी खोज रहा है…';
+  const researchResult=await runCreatorAI('trend_research',topic);if(!researchResult)throw new Error('Research पूरी नहीं हुई।');
+  status.textContent='चरण 2/7 · AI अपने आप पाँच original video concepts बना रहा है…';
+  const ideaResult=await runCreatorAI('ideas',topic+'\nकेवल हिन्दी। इस research को context बनाओ: '+researchResult.output);if(!ideaResult)throw new Error('Video ideas नहीं बन पाए।');
+  const ideaRows=parseAIIdeas(ideaResult.output);if(ideaRows.length!==5)throw new Error('AI ने पाँच valid ideas नहीं दिए; इस run को अधूरा रखा गया।');
+  status.textContent='चरण 3/7 · सबसे मजबूत idea चुनकर Hindi script, caption और hashtags लिख रहा है…';
   const ideaContext=ideaRows.map((x,i)=>(i+1)+'. '+x.title+'\nHook: '+x.hook+'\nConcept: '+x.concept+'\nAudience value: '+x.audience_value).join('\n\n');
-  const scriptResult=await runCreatorAI('script',topic+'\nChoose the strongest idea from this five-idea list and write it:\n'+ideaContext);if(!scriptResult)throw new Error('Script step did not complete.');
-  const parsed=parseAIScript(scriptResult.output,topic);
-  if(!parsed.script.trim())throw new Error('The AI script was empty. Please retry.');
-  status.textContent='Step 4/5 · Building storyboard, voiceover and subtitle plan…';
-  const productionResult=await runCreatorAI('production_pack',parsed.script);if(!productionResult)throw new Error('Production pack step did not complete.');
-  status.textContent='Step 5/5 · Checking quality, originality and copyright risks…';
-  const qualityResult=await runCreatorAI('quality_check',parsed.title+'\n\n'+parsed.script+'\n\n'+parsed.caption);if(!qualityResult)throw new Error('Quality-check step did not complete.');
-  const sources=researchResult.sources?.length?'\n\nSOURCES\n'+researchResult.sources.map(s=>s.title+' — '+s.url).join('\n'):'';
-  const researchSave=await db.from('research_briefs').insert({owner_id:user.id,topic,summary:researchResult.output+sources});
-  if(researchSave.error)throw new Error('Research was generated but could not be saved: '+researchSave.error.message);
-  savedResearch=true;
+  const scriptResult=await runCreatorAI('script',topic+'\nकेवल हिन्दी में लिखो। Research: '+researchResult.output+'\nइन पाँच ideas में से सबसे अच्छा चुनो और पूरा script बनाओ:\n'+ideaContext);if(!scriptResult)throw new Error('Script और caption तैयार नहीं हुए।');
+  const parsed=parseAIScript(scriptResult.output,categoryLabel);if(!parsed.script.trim())throw new Error('AI script खाली मिला।');
+  status.textContent='चरण 4/7 · वीडियो के लिए relevant memes, reaction sounds और audio options खोज रहा है…';
+  const memeResult=await runCreatorAI('meme_audio_research',topic+'\nकेवल हिन्दी creator video के लिए। Current memes + suitable sounds + music cues.');if(!memeResult)throw new Error('Meme/audio research पूरी नहीं हुई।');
+  let memeData={recommendations:[],notes:'कोई verified sound option नहीं मिला।'};
+  try{const clean=String(memeResult.output||'').replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'');memeData=JSON.parse(clean)}catch(_){memeData={recommendations:[],notes:'Sound result parse नहीं हुआ; original voice/SFX fallback इस्तेमाल करें।'}}
+  const soundOptions=Array.isArray(memeData.recommendations)?memeData.recommendations.slice(0,6):[];window.memeSuggestions=soundOptions;
+  $('memeResultCount').textContent=soundOptions.length+' options';$('memeScoutStatus').textContent=memeData.notes||'Sound research तैयार है। Rights status हर asset के लिए verify करें।';
+  $('memeResults').innerHTML=soundOptions.length?'<div class="soundgrid">'+soundOptions.map((x,i)=>'<div class="soundoption"><h4>'+esc(x.name||'Original sound idea')+'</h4><p><b>'+esc(x.type||'sound')+'</b> · '+esc(x.trend_signal||'Current trend not independently verified')+'</p><p>'+esc(x.suggested_use||'Suggested video use')+'</p><p><b>Rights:</b> '+esc(x.rights_status||'unknown')+' · '+esc(x.license||x.rights_note||'Use platform library or original sound')+'</p>'+(x.source_url?'<a href="'+esc(x.source_url)+'" target="_blank" rel="noopener noreferrer">Source / rights ↗</a>':'')+'<br><button class="miniBtn" data-sound-choice="'+i+'">Select for edit</button></div>').join('')+'</div>':'<div class="empty"><strong>कोई verified external sound नहीं मिला।</strong>AI original voice, music cue और sound effects को प्राथमिकता देगा।</div>';
+  status.textContent='चरण 5/7 · Storyboard, scene prompts, meme insertion और audio mixing timeline बना रहा है…';
+  const productionResult=await runCreatorAI('production_pack','VIDEO CATEGORY: '+categoryLabel+'\nSCRIPT: '+parsed.script+'\nCAPTION: '+parsed.caption+'\nHASHTAGS: '+parsed.hashtags+'\nMEME & SOUND RESEARCH: '+memeResult.output+'\nRights rule: original media or explicitly verified reusable assets only.');if(!productionResult)throw new Error('Production/edit plan तैयार नहीं हुआ।');
+  status.textContent='चरण 6/7 · Quality, factual accuracy और copyright risk जाँच रहा है…';
+  const qualityResult=await runCreatorAI('quality_check',parsed.title+'\n\n'+parsed.script+'\n\n'+parsed.caption+'\n\n'+productionResult.output);if(!qualityResult)throw new Error('Quality review पूरी नहीं हुई।');
+  const copyrightResult=await runCreatorAI('copyright_review','VIDEO SCRIPT AND PRODUCTION PLAN:\n'+parsed.script+'\n'+productionResult.output+'\nASSET RULES: original AI-generated assets, platform-native audio or documented CC0/Public Domain/CC BY only. Mark unclear rights as blocked.');if(!copyrightResult)throw new Error('Copyright review पूरी नहीं हुई।');
+  status.textContent='चरण 7/7 · Research, ideas और पूरा video draft आपके workspace में save कर रहा है…';
+  const sources=researchResult.sources&&researchResult.sources.length?'\n\nSOURCES\n'+researchResult.sources.map(s=>s.title+' — '+s.url).join('\n'):'';
+  const researchSave=await db.from('research_briefs').insert({owner_id:user.id,topic:categoryLabel,summary:researchResult.output+sources});if(researchSave.error)throw new Error('Research save नहीं हुई: '+researchSave.error.message);savedResearch=true;
   const ideaRecords=ideaRows.map(x=>({owner_id:user.id,title:x.title,hook:[x.hook&&'Hook: '+x.hook,x.concept&&'Concept: '+x.concept,x.audience_value&&'Audience value: '+x.audience_value].filter(Boolean).join('\n\n'),platform:['youtube','facebook','instagram'],format:(x.format||'Short Video').toLowerCase().replaceAll(' ','_'),status:'idea'}));
-  const ideaSave=await db.from('content_ideas').insert(ideaRecords);
-  if(ideaSave.error)throw new Error('Research saved, but the five ideas could not be saved: '+ideaSave.error.message);
-  savedIdeas=true;
-  const draftSave=await db.from('content_items').insert({owner_id:user.id,title:parsed.title,script:parsed.script,caption:[parsed.caption,parsed.hashtags].filter(Boolean).join('\n\n'),platforms:['youtube','facebook','instagram'],language:$('language').value||'Hinglish',status:'draft',production_pack:productionResult.output,quality_report:qualityResult.output});
-  if(draftSave.error)throw new Error('Research and five ideas saved, but the final draft could not be saved: '+draftSave.error.message);
-  savedDraft=true;
-  $('productionPrompt').value=parsed.script;$('productionOutput').value=productionResult.output;$('qualityOutput').value=qualityResult.output;
-  status.textContent='✓ Complete · Research, five separate ideas, script, production pack and quality report saved.';
-  toast('Creator Autopilot completed. Five ideas and the full reviewed draft are saved.');await refresh();navigate('production');
+  const ideaSave=await db.from('content_ideas').insert(ideaRecords);if(ideaSave.error)throw new Error('Research save हुई, लेकिन ideas save नहीं हुए: '+ideaSave.error.message);savedIdeas=true;
+  let rightsData={};try{rightsData=JSON.parse(String(copyrightResult.output||'').replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,''))}catch(_){rightsData={overall_status:'NEEDS_USER_CHOICE',raw_review:copyrightResult.output}}
+  const draftSave=await db.from('content_items').insert({owner_id:user.id,title:parsed.title,script:parsed.script,caption:[parsed.caption,parsed.hashtags].filter(Boolean).join('\n\n'),platforms:['youtube','facebook','instagram'],language:'Hindi',status:'draft',production_pack:productionResult.output,quality_report:qualityResult.output,compliance_notes:{category:categoryLabel,meme_audio_research:memeData,research_sources:researchResult.sources||[],copyright_review:rightsData,created_by:'creator_autopilot'}});
+  if(draftSave.error)throw new Error('Ideas save हुईं, लेकिन final draft save नहीं हुआ: '+draftSave.error.message);savedDraft=true;
+  $('productionPrompt').value=parsed.script;$('productionOutput').value=productionResult.output;$('qualityOutput').value=qualityResult.output;$('copyrightReviewOutput').value=JSON.stringify(rightsData,null,2);
+  $('freeVideoPrompt').value='Create a vertical 9:16 Hindi short video using original visuals only.\n'+parsed.script+'\n\nVISUAL / EDIT PLAN:\n'+productionResult.output;
+  status.textContent='✓ तैयार · Research, पाँच ideas, Hindi script, caption, hashtags, meme/audio research, edit plan और safety checks save हो गए। अब Video Studio में final video render/preview करें।';
+  toast('AI ने पूरा Hindi video draft तैयार कर दिया।');await refresh();navigate('production');
  }catch(error){
-  const partial=savedResearch||savedIdeas||savedDraft?' Some earlier steps were saved; check your library before retrying.':'';
-  status.textContent='Stopped: '+(error.message||'AI task failed.')+partial;toast((error.message||'Autopilot stopped.')+partial);
+  const partial=savedResearch||savedIdeas||savedDraft?' कुछ शुरुआती काम save हुआ है; library में जाँचें।':'';
+  status.textContent='रुक गया: '+(error.message||'AI task failed.')+partial;toast((error.message||'Autopilot stopped.')+partial);
  }finally{button.disabled=false;button.textContent=old}
 };
 async function refresh(){if(!user)return;const [a,d,c,r,cm]=await Promise.all([db.from('content_ideas').select('*').order('created_at',{ascending:false}),db.from('content_items').select('*').order('updated_at',{ascending:false}),db.from('social_connections').select('*'),db.from('research_briefs').select('*').order('created_at',{ascending:false}),db.from('comment_inbox').select('*').order('received_at',{ascending:false}).limit(40)]);if(a.error||d.error||c.error||r.error||cm.error){toast((a.error||d.error||c.error||r.error||cm.error).message);return}ideas=a.data||[];drafts=d.data||[];socialConnections=c.data||[];research=r.data||[];socialComments=cm.data||[];$('statIdeas').textContent=ideas.length;$('statDrafts').textContent=drafts.filter(x=>['draft','in_review','approved'].includes(x.status)).length;$('statScheduled').textContent=drafts.filter(x=>x.status==='scheduled').length;const connected=(c.data||[]).filter(x=>x.connection_status==='connected');$('statChannels').innerHTML=connected.length+'<span style="font-size:12px;color:#8290ad"> / 3</span>';$('ytStatus').textContent=connected.some(x=>x.platform==='youtube')?'Connected':'Not connected';$('igStatus').textContent=connected.some(x=>x.platform==='instagram')?'Connected':'Not connected';$('fbStatus').textContent=connected.some(x=>x.platform==='facebook')?'Connected':'Not connected';$('ideaCount').textContent=ideas.length+' ideas';renderIdeas();renderDrafts();renderResearch();renderRecent();renderCalendar();renderApprovals();renderSocialHub()}
