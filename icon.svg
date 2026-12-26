@@ -1,1 +1,31 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#58e5dc"/><stop offset=".55" stop-color="#9b7cff"/><stop offset="1" stop-color="#ff79b7"/></linearGradient></defs><rect width="128" height="128" rx="34" fill="#101629"/><path d="M64 15 75 49 110 64 75 79 64 113 53 79 18 64 53 49Z" fill="url(#g)"/><circle cx="64" cy="64" r="9" fill="#fff"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#050b28"/><stop offset=".52" stop-color="#17104b"/><stop offset="1" stop-color="#090d28"/></linearGradient>
+ <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#20eaff"/><stop offset=".32" stop-color="#645bff"/><stop offset=".65" stop-color="#ff36b5"/><stop offset="1" stop-color="#ffbd38"/></linearGradient>
+ <linearGradient id="c" x1="0" y1="0" x2=".9" y2="1"><stop stop-color="#9afcff"/><stop offset=".38" stop-color="#08b9ff"/><stop offset=".76" stop-color="#315dff"/><stop offset="1" stop-color="#8c45ff"/></linearGradient>
+ <linearGradient id="m" x1="0" y1="0" x2=".7" y2="1"><stop stop-color="#fff27b"/><stop offset=".36" stop-color="#ffad27"/><stop offset=".72" stop-color="#ff3d91"/><stop offset="1" stop-color="#a51bff"/></linearGradient>
+ <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff5a3"/><stop offset=".45" stop-color="#ffc42e"/><stop offset="1" stop-color="#e87500"/></linearGradient>
+ <filter id="glow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="10" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+ <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur in="SourceAlpha" stdDeviation="9"/><feOffset dy="9"/><feComponentTransfer><feFuncA type="linear" slope=".55"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<rect x="10" y="10" width="492" height="492" rx="112" fill="url(#bg)" stroke="url(#rim)" stroke-width="12"/>
+<rect x="26" y="26" width="460" height="460" rx="96" fill="none" stroke="#8edbff" stroke-opacity=".2" stroke-width="2"/>
+<path d="M68 177 Q256 24 444 177 Q488 256 444 335 Q256 488 68 335 Q24 256 68 177Z" fill="none" stroke="#344b9d" stroke-width="17" stroke-dasharray="15 13" opacity=".55"/>
+<g filter="url(#shadow)">
+ <path d="M246 104 273 58 300 104 345 79 335 140 185 140 175 79Z" fill="url(#gold)" stroke="#fff2a3" stroke-width="6" stroke-linejoin="round"/>
+ <path d="M185 140 Q260 173 335 140" fill="none" stroke="#9e4900" stroke-width="9"/>
+ <circle cx="175" cy="78" r="10" fill="#fff2a3"/><circle cx="273" cy="58" r="12" fill="#fff7bd"/><circle cx="345" cy="79" r="10" fill="#fff2a3"/>
+ <path d="M115 273 C115 193 165 157 224 164" fill="none" stroke="url(#c)" stroke-width="58" stroke-linecap="round"/>
+ <path d="M224 164 C177 163 151 202 151 257 C151 314 180 347 230 345" fill="none" stroke="url(#c)" stroke-width="49" stroke-linecap="round"/>
+ <path d="M270 166 315 166 355 228 395 166 438 166 438 350 389 350 389 251 355 303 321 251 321 350 270 350Z" fill="url(#m)" stroke="#ffd5ff" stroke-opacity=".7" stroke-width="4" stroke-linejoin="round"/>
+ <path d="M207 225 207 287 258 256Z" fill="#fff" stroke="#b8faff" stroke-width="5" stroke-linejoin="round" filter="url(#glow)"/>
+</g>
+<path d="M48 330 C160 415 348 413 466 281" fill="none" stroke="url(#gold)" stroke-width="12" stroke-linecap="round" filter="url(#glow)"/>
+<path d="M60 125 111 83 106 116 144 100" fill="none" stroke="#ffca3a" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+<g fill="#ffca3a"><rect x="65" y="151" width="17" height="32" rx="5"/><rect x="91" y="135" width="17" height="48" rx="5"/><rect x="117" y="117" width="17" height="66" rx="5"/></g>
+<path d="M369 102 449 102 463 116 463 153 369 153Z" fill="#151b3e" stroke="#7da9ff" stroke-width="5"/>
+<path d="M379 111 396 111 406 130 389 130ZM415 111 432 111 442 130 425 130Z" fill="#f5f5ff"/>
+<path d="M417 166 447 166 462 181 462 207 417 207Z" fill="#141b3c" stroke="#9aaaff" stroke-width="4"/>
+<path d="M434 177 434 197 452 187Z" fill="#fff"/>
+<text x="256" y="435" font-family="Arial,sans-serif" font-size="31" font-weight="800" text-anchor="middle" fill="#f7f8ff" letter-spacing="3">CONTENT MANAGER</text>
+</svg>
