@@ -153,7 +153,12 @@ async function runCreatorAI(action,topic){
  const button=$(ids[action]),old=button?.textContent;
  if(button){button.disabled=true;button.textContent='✦ AI is working…'}
  try{
-  const payload={action,topic,language:$('language')?.value||'Hinglish',niche:$('niche')?.value||'',platforms:['youtube','facebook','instagram']};
+  const activeSection=document.querySelector('.section.active');
+  const pageId=(activeSection?.id||'page-overview').replace(/^page-/,'');
+  const pageTitles={overview:'Overview',research:'Trend Research',ideas:'Idea Studio',scripts:'Scripts & Captions',production:'Video Production',calendar:'Publishing Calendar',approval:'Approval Queue',memes:'Meme & Sound Lab',social:'Social Hub',agents:'AI Agents',account:'Account & Security',settings:'Settings'};
+  const sectionRoles={overview:'Creator workspace overview; keep suggestions focused on the creator profile and ongoing video workflow.',research:'Research current web signals for the exact topic and convert only relevant findings into creator opportunities.',ideas:'Generate original video ideas tightly matching the entered topic and creator profile.',scripts:'Write ready-to-record video scripts and captions for the selected creator style.',production:'Prepare a practical home-video production plan, storyboard, voiceover, edit timeline and subtitles for the supplied video topic/script.',memes:'Research topic-relevant meme formats and audio leads; never invent platform rankings or licensing.',social:'Help plan social content and audience engagement; do not post or reply publicly.'};
+  const siteContext={page_id:pageId,page_title:pageTitles[pageId]||pageId,section_role:sectionRoles[pageId]||'Follow this workspace section and the exact user topic.'};
+  const payload={action,topic,language:$('language')?.value||'Hinglish',niche:$('niche')?.value||'Indian home-video creator: relatable home, family, everyday-life and situational videos',platforms:['youtube','facebook','instagram'],site_context:JSON.stringify(siteContext)};
   if(action==='trend_research'){
    const {data,error}=await db.functions.invoke('creator-ai',{body:payload});
    if(error)throw error;
