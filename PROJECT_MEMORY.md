@@ -230,3 +230,26 @@ Before adding another feature, verify the live Creator Autopilot with a signed-i
 - Verification performed: GitHub commit confirmed; GitHub Pages deployment workflow confirmed successful; Supabase Edge Function reported ACTIVE version 8 with both new actions present.
 - Not yet tested: browser interaction on the live site; signed-in Meme & Sound Scout call; series generation and multi-row draft insert; saved audio preference round-trip; approval status update from the UI. These require user-session/browser testing.
 - Still pending: continuous background autopilot/scheduler; actual video rendering and file storage; voice synthesis; editing/export pipeline; official YouTube/Meta OAuth; live platform metrics and comments sync; actual publishing APIs and worker/cron; platform-specific rights-cleared audio integrations.
+
+
+### 2026-12-26 copyright-aware media and production update
+- Frontend changes:
+  - Added a Copyright & Rights Safety Gate panel to Video Production with a field for asset URLs/names and license/permission evidence, plus a preliminary AI risk-review action.
+  - Production pack requests now include copyright-safe meme placement instructions and a detailed audio mix cue-sheet requirement: timestamps, track type, relative gain, speech ducking, fade-in/out, stop/switch points, and source/rights status.
+  - Production requests pass any selected Meme & Sound Lab option and user-supplied rights notes into the AI production brief.
+  - Meme & Sound Lab cards now display rights status/license/attribution and separate media/source links when supplied.
+  - Drafts save copyright review results into the existing `content_items.compliance_notes` JSONB field. Reopening a draft restores the saved review.
+  - Approval Queue now blocks internal approval unless the saved copyright review status is `PASS_WITH_DOCUMENTATION`. This is only internal workflow approval, not public publishing.
+- Backend:
+  - Supabase Edge Function `creator-ai` deployed ACTIVE at version 9 with JWT verification enabled.
+  - Added `copyright_review` AI action. It is conservative: if permission/license/platform scope/commercial use/attribution is not evidenced, it should mark the asset unknown and block/request proof. It explicitly avoids fair-use guarantees.
+  - `production_pack` now retrieves Google Trends/Google News RSS signals and attempts a Wikimedia Commons search. Commons candidates are filtered to CC0, Public Domain, or CC BY metadata; source page, direct asset URL, license, license URL and artist/attribution metadata are provided to Gemini. CC BY-SA/ND/NC are excluded from suggested candidates.
+  - `meme_audio_research` also attempts Commons licensed-media lookup. Google News signals are not proof of social-platform virality; no official Instagram/YouTube/TikTok trending-audio API has been connected.
+- Existing database schema reused; no migration or table change executed. The existing `content_items.compliance_notes` column is JSONB and RLS was confirmed enabled.
+- Frontend commits:
+  - `bab0d995d57a231c10519f34dd51943187e99e24` — Copyright & Rights Safety Gate UI and production brief wiring.
+  - `f65ad82a28540f19b06c7fb5f25c25531059eddd` — display rights metadata and block approval unless a saved review passes.
+  - `f4c24ded3ef6593e6873b80abcc7c648a9c6a3bf` — restore saved rights review when reopening a draft.
+- Documentation commit: `d228d0647464db20c6faa21b66685c7b75c62ffe` updates README with the safety workflow and limitations.
+- Not yet browser-tested: run copyright review while signed in; save a draft with PASS/NEEDS_USER_CHOICE/BLOCKED results; verify the review persists after refresh; confirm Approval Queue blocks non-PASS drafts and allows PASS_WITH_DOCUMENTATION drafts.
+- Not yet implemented: actual automatic meme asset insertion into source footage, file-level soundtrack mixing/ducking/fades, final video rendering/export, and verified platform-native audio-library integration. The current AI output is an edit decision/cue sheet only. Copyright screening is not a legal guarantee.
