@@ -333,3 +333,6 @@ Before adding another feature, verify the live Creator Autopilot with a signed-i
 - AI Connections Hub now identifies Tavily as the next web-search step after Gemini. Its live research integration has not yet been end-to-end tested.
 - Validation workflow checks both browser JS modules and runs `deno check --no-lock` against both Creator Brain and Creator AI Edge Function source files. Initial type-check found a union-field issue and an EdgeRuntime type declaration gap; both were fixed. GitHub Actions run `52063186787` (commit `d8101606443daaaf4ad9da4652d6e0faaf9d1bdf`) completed successfully: browser syntax and both Edge Function type checks passed.
 - This new Creator AI source is in the branch only; no production Edge Function deployment has occurred.
+
+
+- Additional Tavily refinement: standalone `ideas`, `script`, `production_pack` and `series_plan` tasks now also attempt Tavily general search when no earlier Scout `trend_research` result is included. Full workflows reuse the earlier research context to reduce duplicate search calls. This code is still development-branch-only and needs a signed-in end-to-end run.
