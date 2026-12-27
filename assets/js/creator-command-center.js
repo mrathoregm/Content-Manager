@@ -96,7 +96,11 @@
   running=true;step.status='running';renderStudio();
   try{
    const context='CREATOR TOPIC: '+state.topic+'\nCURRENT STEP: '+meta.title+'\n'+(refine?'USER REFINEMENT: '+refine+'\n':'')+'Use prior approved outputs only as context; do not regenerate earlier steps.\nPRIOR APPROVED OUTPUTS:\n'+state.steps.slice(0,index).map((s,i)=>'STEP '+(i+1)+': '+String(s.output||'').slice(0,5000)).join('\n\n');
-   if(index===4){
+   if(index===3){
+    const voice=await executeAI('production_pack',context+'\nFOCUS ONLY ON THIS STEP: extract voiceover delivery text from the approved script, music and sound cues, timing, ducking, and edit-ready audio notes. Do not rewrite the script or regenerate visual prompts.');
+    const memes=await executeAI('meme_audio_research',context+'\nFOCUS ONLY ON AUDIO AND MEME CUES: provide current meme/sound suggestions, exact insertion timestamps, rights status, and source links where available.');
+    step.output='VOICE & AUDIO\n'+voice+'\n\nMEME CUES\n'+memes;
+   }else if(index===4){
     const quality=await executeAI('quality_check',context+'\nReview the current complete content pack for factual, platform and safety issues. Return a clear verdict and fixes.');
     const rights=await executeAI('copyright_review',context+'\nCheck copyright and reuse risk for the current content pack. Do not invent licenses or claim verification without evidence.');
     step.output='QUALITY REVIEW\n'+quality+'\n\nCOPYRIGHT REVIEW\n'+rights;
@@ -156,6 +160,7 @@
   const status=$('cm-vault-status-'+id),input=$('cm-key-'+id),key=input?.value?.trim()||'';
   const isText=TEXT_PROVIDERS.some(x=>x[0]===id);
   if(isText){
+   if(key){status.textContent='Save key before testing';return}
    status.textContent='Testing · small token request…';
    const excluded=TEXT_PROVIDERS.map(x=>x[0]).filter(x=>x!==id);
    try{const out=await executeAI('quality_check','Return only the exact text CONNECTION_OK. This is a minimal connectivity check.',excluded);status.textContent=out?'Connected':'No response';}
