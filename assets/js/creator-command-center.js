@@ -12,7 +12,7 @@
   {title:'Audio & Voice Generation',short:'Audio',action:'meme_audio_research',color:'#F59E0B',hint:'Voice, music and sound cues · prepared alongside visuals'},
   {title:'Safety Review & Final Pack',short:'Final Pack',action:'quality_check',color:'#10B981',hint:'Quality, rights, safety and final production checklist'}
  ];
- const empty=()=>({topic:'',active:0,auto:false,steps:STEPS.map(()=>({status:'idle',output:'',edit:false,refine:'',approvedAt:null,updatedAt:null}))});
+ const empty=()=>({topic:'',active:0,auto:false,contentItemId:null,videoJobId:null,steps:STEPS.map(()=>({status:'idle',output:'',edit:false,refine:'',approvedAt:null,updatedAt:null}))});
  let state=empty(),saving=false,running=false,providerRows=[],serviceRows=[];
  const SERVICE=[
   {id:'huggingface',label:'Hugging Face',category:'Video',fields:[{id:'huggingface_token',label:'Access Token'}]},
@@ -74,7 +74,10 @@
      <button class="miniBtn cm-step-nav" id="cmNextStep" ${state.active===4?'disabled':''}>Next →</button>
      <button class="btn secondary" id="cmAutoPilot" ${running&&!state.auto?'disabled':''}>⚡ Auto-Pilot Mode ${state.auto?'ON':'OFF'}</button>
      <button class="miniBtn" id="cmRunStep" ${running?'disabled':''}>Regenerate</button>
+     ${state.active===4&&state.steps.every(x=>x.status==='done')&&!state.videoJobId?'<button class="btn" id="cmCreatePrivateVideo" type="button">Create private video ↗</button>':''}
+     ${state.active===4&&state.videoJobId?'<button class="btn secondary" id="cmCheckPrivateVideo" type="button">Check private preview</button>':''}
     </div>
+    ${state.videoJobId?'<div class="cm-review-note"><b>Private video job queued</b><span>Job ID: '+esc(state.videoJobId)+' · The server worker will generate scene images and voice tracks in parallel, then save the MP4 to private storage.</span></div>':''}
    </article>
    <div class="cm-shell-card" style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap"><span class="muted" style="font-size:10px">Progress · ${Math.round(state.steps.filter(x=>x.status==='done').length/5*100)}%</span><span class="cm-tag">${state.auto?'Auto-Pilot Active':'Manual Review'}</span></div>`;
   if($('cmAutoRunAll'))$('cmAutoRunAll').disabled=running;
@@ -97,6 +100,8 @@
   $('cmRunStep').onclick=()=>runStep(state.active,'');
   $('cmApproveNext').onclick=async()=>{if(!active.output.trim()||!['review','done'].includes(active.status)){notify('Regenerate this step first');return}active.status='done';active.approvedAt=new Date().toISOString();if(state.active<4)state.active++;await persistState();renderStudio();};
   $('cmAutoPilot').onclick=()=>toggleAutoPilot(state.active);
+  $('cmCreatePrivateVideo')?.addEventListener('click',createPrivateVideo);
+  $('cmCheckPrivateVideo')?.addEventListener('click',checkPrivateVideo);
  }
  async function executeAI(action,prompt){
   const fn=window.cmRunCreatorAI||window.runCreatorAI;
@@ -154,6 +159,43 @@
   state.auto=false;await persistState();renderStudio();
  }
  async function runAll(){if(running)return;state.auto=true;renderStudio();for(let i=0;i<5&&state.auto;i++){if(state.steps[i].status==='done')continue;state.active=i;renderStudio();await runStep(i,'');if(state.steps[i].status==='error'){state.auto=false;break}if(i===1&&state.steps[1].status==='review'){state.auto=false;notify('Script ready for your review. Approve it before the Visuals and Audio agents start.');break}}state.auto=false;await persistState();renderStudio()}
+ async function createPrivateVideo(){
+  if(running)return;
+  const c=dbClient(),u=activeUser();if(!c||!u){notify('Sign in first.');return}
+  if(!state.steps.every(x=>x.status==='done')){notify('Approve all five workflow stages first.');return}
+  const raw=state.steps[1].output||'';
+  const parsed=typeof window.parseAIScript==='function'?window.parseAIScript(raw,state.topic):{title:state.topic,script:raw};
+  const spoken=String(parsed?.script||raw).trim();
+  if(!spoken){notify('The approved script is empty. Reopen the Script step and review it.');return}
+  const title=String(parsed?.title||state.topic||'AI-selected video').trim();
+  const payload={owner_id:u.id,title,script:spoken,caption:String(parsed?.caption||''),platforms:['youtube','instagram','facebook'],language:'Hindi/Hinglish',status:'in_review',production_pack:[state.steps[2].output,state.steps[3].output,state.steps[4].output].join('\\n\\n'),quality_report:state.steps[4].output,compliance_notes:{creator_studio_approved_at:new Date().toISOString()}};
+  try{
+   const inserted=await c.from('content_items').insert(payload).select('id').single();
+   if(inserted.error)throw inserted.error;
+   state.contentItemId=inserted.data.id;await persistState();
+   const brief={topic:title,custom_voiceover_text:spoken,content_item_id:inserted.data.id,language:'Hindi/Hinglish',duration_minutes:1,cta:'Like · Share · Follow',gemini_free_tier_confirmed:!!$('allowGeminiFree')?.checked,cloudflare_free_allocation_confirmed:!!$('allowCloudflareImages')?.checked,cloudinary_free_plan_confirmed:false,approval_required:true,publish_allowed:false};
+   const job=await invoke('video-job-control',{action:'create',brief});
+   state.videoJobId=job.job.id;await persistState();
+   const notes={creator_studio_approved_at:new Date().toISOString(),video_job_id:job.job.id,video_job_status:'queued'};
+   const saved=await c.from('content_items').update({compliance_notes:notes}).eq('id',inserted.data.id).eq('owner_id',u.id);
+   if(saved.error)throw saved.error;
+   notify('Private video job queued. Images and voice will be generated in parallel after the server Guardian gate. Nothing is published.');
+   renderStudio();
+  }catch(error){notify('Could not create private video: '+(error.message||String(error)));state.videoJobId=null;persistState().catch(()=>{});renderStudio()}
+ }
+ async function checkPrivateVideo(){
+  if(!state.videoJobId){notify('No private video job has been created yet.');return}
+  try{
+   const job=await window.ContentManagerPipelineStudio?.viewJob?.(state.videoJobId);
+   if(!job)throw new Error('The server video job could not be read.');
+   if(state.contentItemId){
+    const c=dbClient(),u=activeUser();
+    if(c&&u){const {data:item}=await c.from('content_items').select('compliance_notes').eq('id',state.contentItemId).eq('owner_id',u.id).maybeSingle();const notes={...(item?.compliance_notes||{}),video_job_id:state.videoJobId,video_job_status:job.status};await c.from('content_items').update({compliance_notes:notes}).eq('id',state.contentItemId).eq('owner_id',u.id);}
+   }
+   notify(job.status==='awaiting_review'&&window.finalVideoServerReady?'Private server preview is ready. Review it in Review & Publish.':'Video job status: '+job.status.replaceAll('_',' ')+'.');
+   if(job.status==='awaiting_review'&&window.finalVideoServerReady&&typeof window.navigate==='function')window.navigate('approval');
+  }catch(error){notify('Could not check private preview: '+(error.message||String(error)))}
+ }
  async function invoke(fn,body){const c=dbClient(),u=activeUser();if(!c||!u)throw new Error('Sign in first');const {data,error}=await c.functions.invoke(fn,{body});if(error)throw error;if(data?.error)throw new Error(data.error);return data}
  async function loadVault(){
   serviceRows=[];
