@@ -292,6 +292,7 @@ Deno.serve(async (req: Request) => {
     prompt: String((requestBody.contents as any[])?.[0]?.parts?.[0]?.text || ""),
     generationConfig: requestBody.generationConfig as Record<string, unknown>,
     validate: (candidate) => validateVideoAgentOutput(action,candidate),
+    excludeProviders: Array.isArray(body.exclude_providers) ? body.exclude_providers.map(String).slice(0,12) : [],
   });
   const output = generated.text;
   const provider = generated.provider;
