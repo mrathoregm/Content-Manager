@@ -274,6 +274,7 @@
     ["Meme Cues","मीम संकेत"],
     ["Quality Review","गुणवत्ता जाँच"],
     ["Copyright Review","कॉपीराइट जाँच"],
+    ["Needs refresh","दोबारा अपडेट करें"],
   ];
   const enToHi = new Map(pairs), hiToEn = new Map(pairs.map(([en,hi])=>[hi,en]));
   let language = 'en';
