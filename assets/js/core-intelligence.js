@@ -200,12 +200,12 @@
     const asksMemory=/(मेरी पसंद|क्या याद|याद है|पिछला काम|मेरे बारे में)/i.test(text);
     if(asksMemory){
       const notes=memory.learnedNotes.slice(-5).join(' · ')||'No additional creator preferences have been saved yet.';
-      addTurn('assistant','मेरी workspace memory में '+memory.turns.filter(t=>t.role==='user').length+' हाल के निर्देश उपलब्ध हैं। पिछली दर्ज पसंद: '+notes+'। आप जो नई शैली या नियम बताएँगे, उसे आगे के काम में संदर्भ के रूप में रखूँगा।');
+      addTurn('assistant','Your workspace memory contains '+memory.turns.filter(t=>t.role==='user').length+' recent user instructions. Last saved preferences: '+notes+' . Any new style or rules you provide will be used as context for future work.');
       return;
     }
     planning=true;el('cmBrainState').textContent='● Thinking';
     let brain=null,plannerNote='';
-    try{brain=await askCoreBrain(text);}catch(error){plannerNote='AI planner अभी उपलब्ध नहीं था, इसलिए मैंने अपने local intent rules से fallback plan बनाया।';console.warn('Core Brain planner fallback:',error.message||error);}
+    try{brain=await askCoreBrain(text);}catch(error){plannerNote='The AI planner was unavailable, so I created a fallback plan using local intent rules.';console.warn('Core Brain planner fallback:',error.message||error);}
     const allowedActions=new Set(["trend_research","ideas","script","production_pack","quality_check","series_plan","copyright_review","meme_audio_research","revise_content"]);
     const remoteActions=Array.isArray(brain?.plan)?brain.plan.map(x=>x.action).filter(action=>allowedActions.has(action)):[];
     if(Array.isArray(brain?.memory_updates)&&brain.memory_updates.length){
@@ -219,8 +219,8 @@
       approvalRequired:true,createdAt:new Date().toISOString()
     }:localPlan;
     memory.lastPlan=plan;
-    const understood=brain?.response||('I understood your goal: '+intent.category+' · लगभग '+intent.duration+' मिनट।');
-    addTurn('assistant',understood+(plannerNote?'\n'+plannerNote:'')+(plan.steps.length?'\nमेरी योजना:\n'+plan.steps.map((s,i)=>(i+1)+'. '+s.agent+' — '+s.task).join('\n'):''));
+    const understood=brain?.response||('I understood your goal: '+intent.category+' · approximately '+intent.duration+' minutes.');
+    addTurn('assistant',understood+(plannerNote?'\n'+plannerNote:'')+(plan.steps.length?'\nPlan:\n'+plan.steps.map((s,i)=>(i+1)+'. '+s.agent+' — '+s.task).join('\n'):''));
     const actions=remoteActions.length?remoteActions:null;
     planning=false;el('cmBrainState').textContent='● Ready';
     if(!actions&&!intent.makeVideo&&!intent.research&&!intent.script&&!intent.idea&&!intent.quality){
@@ -323,12 +323,12 @@
         addTurn('assistant','The workflow remains incomplete. Nothing was published publicly. Review the remaining quality or safety issue first.');
       }else{
         memory.lastPlan={...plan,status:'completed',completedAt:new Date().toISOString(),completedActions:outputs.map(x=>x.action),qualityVerdict:finalQualityVerdict};
-        if(outputs.some(x=>x.action==='production_pack'))memory.learnedNotes.push('Video workflow selected: '+intent.category+', '+intent.duration+' मिनट।');
+        if(outputs.some(x=>x.action==='production_pack'))memory.learnedNotes.push('Video workflow selected: '+intent.category+', '+intent.duration+' minutes.');
         addTurn('assistant',outputs.some(x=>x.action==='production_pack')?'The initial AI workflow is complete. This includes the production package and Guardian review; MP4 rendering and publishing are separate stages. Your approval is required before anything is published.':'The requested stage is complete. The result is shown above.');
       }
     }catch(error){
       memory.lastPlan={...plan,status:'needs_attention',error:String(error.message||error)};
-      addTurn('assistant','The workflow stopped here: '+String(error.message||error)+'। I marked this task as incomplete. The next stage will not run without a successful result.');
+      addTurn('assistant','The workflow stopped here: '+String(error.message||error)+'. I marked this task as incomplete. The next stage will not run without a successful result.');
     }finally{
       busy=false;el('cmBrainSend').disabled=false;el('cmBrainState').textContent='● Ready';el('cmBrainProgress').style.display='none';renderWorkflow();persistMemory();
     }
