@@ -184,6 +184,12 @@ def validate_scenes(value:Any)->list[dict[str,str]]:
         scenes.append(scene)
     return scenes
 
+def custom_narration_matches(scenes:list[dict[str,str]],brief:dict[str,Any])->bool:
+    expected=str(brief.get("custom_voiceover_text") or "")
+    if not expected:return True
+    normalize=lambda value:re.sub(r"\s+","",str(value))
+    return normalize("".join(scene.get("voiceover_text","") for scene in scenes))==normalize(expected)
+
 def create_script(brief:dict[str,Any],research:dict[str,Any],providers:list[dict[str,Any]])->tuple[list[dict[str,str]],dict[str,str]]:
     system=("You are a copyright-conscious short-video scriptwriter and scene director. Create original work only. "
             "Never reproduce movie/TV dialogue, lyrics, creator scripts, famous meme catchphrases, copyrighted characters, "
@@ -203,7 +209,7 @@ def create_script(brief:dict[str,Any],research:dict[str,Any],providers:list[dict
             raw,model=call_text_provider(provider,system,prompt)
             try:
                 scenes=validate_scenes(parse_json_payload(raw))
-                if brief.get("custom_voiceover_text") and re.sub(r"\s+","", "".join(s["voiceover_text"] for s in scenes))!=re.sub(r"\s+","",str(brief["custom_voiceover_text"])):
+                if not custom_narration_matches(scenes,brief) and brief.get("custom_voiceover_text"):
                     raise PipelineError("Generated scene narration did not preserve the supplied voiceover script exactly.")
             except Exception as issue:
                 repair=prompt+"\n\nYour previous response failed validation: "+str(issue)+"\nReturn corrected complete JSON only.\nPrevious response:\n"+raw[:8000]
@@ -233,7 +239,7 @@ def guardian_review_once(scenes:list[dict[str,str]],research:dict[str,Any],brief
             "Check factual support against supplied research, originality, copyright/reused-content risk, "
             "privacy, safety, advertiser suitability, platform policy risk, language, hook, story coherence, "
             "pacing, captionability and whether visuals can be legally sourced. Never claim legal certainty. "
-            "Return JSON only: verdict PASS, REVISE, or AVOID; summary; issues array; revised_scenes array or null. "
+            "Return JSON only: verdict PASS, REVISE, or AVOID; summary; issues array; revised_scenes array or null. " "If the brief contains custom_voiceover_text, never alter, reorder, add or remove any spoken words in revised_scenes; only adjust visual direction and non-spoken metadata. "
             "Use AVOID for clearly unsafe, copied, deceptive, or unfixable rights problems. Use REVISE for fixable "
             "problems and provide a complete corrected revised_scenes array with all required scene fields. "
             "Use PASS only when no blocking issue remains. Never invent evidence or claim monetization is guaranteed.")
@@ -273,6 +279,11 @@ def guardian_gate(scenes:list[dict[str,str]],research:dict[str,Any],brief:dict[s
         return scenes,audit
     try:
         revised=validate_scenes(report.get("revised_scenes"))
+        if not custom_narration_matches(revised,brief):
+            audit["verdict"]="REVIEW_REQUIRED"
+            audit["issues"]=(audit["issues"]+["Guardian revision changed the locked custom voiceover script; production is held to prevent audio/caption mismatch."])[:12]
+            audit["production_blocked"]=True
+            return scenes,audit
         audit["revisions"]=1
         second,second_meta=guardian_review_once(revised,research,brief,providers,report["issues"])
         audit["second_review"]={"verdict":second["verdict"],"summary":second["summary"],
