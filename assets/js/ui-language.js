@@ -3,6 +3,9 @@
   'use strict';
   const pairs = [
     ["AI Video Studio","आपका AI वीडियो स्टूडियो"],
+    ["Text Generation Providers","Text Generation Providers"],
+    ["Gemini · Groq · OpenRouter · Automatic fallback","Gemini · Groq · OpenRouter · Automatic fallback"],
+
 
     ["Enter your voiceover script first.","सबसे पहले अपना voiceover script लिखें।"],
     ["Confirm that you have the rights to use this script before generating audio.","Audio generate करने से पहले इस script के उपयोग के अधिकार की पुष्टि करें।"],
