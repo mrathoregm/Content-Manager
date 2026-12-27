@@ -149,7 +149,8 @@
     busy=true;el('cmBrainSend').disabled=true;el('cmBrainState').textContent='● Working';el('cmBrainProgress').style.display='block';
     try{
       const actions=[];
-      if(intent.makeVideo){actions.push('ideas','script','production_pack','quality_check');}
+      if(intent.makeVideo){actions.push('trend_research','ideas','script','production_pack','quality_check');}
+      else if(intent.research&&intent.idea)actions.push('trend_research','ideas');
       else if(intent.research)actions.push('trend_research');
       else if(intent.script)actions.push('script');
       else if(intent.idea)actions.push('ideas');
