@@ -500,7 +500,7 @@ def render_scene_visual(scene:dict[str,str],asset:dict[str,str],duration:float,w
 
 def caption_phrases(text:str,max_words:int=5)->list[str]:
     """Split narration into readable caption phrases without an external alignment API."""
-    words=re.findall(r"\\S+",str(text).strip())
+    words=re.findall(r"\S+",str(text).strip())
     if not words:return []
     phrases=[];current=[]
     for word in words:
