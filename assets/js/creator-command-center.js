@@ -173,6 +173,7 @@
    ...TEXT_PROVIDERS.map(([id,label,model])=>({id,label,category:'Text',kind:'text',model,fields:[{id,label:'API Key'}]})),
    ...SERVICE
   ];
+  const puterSignedIn=!!window.puter?.auth?.isSignedIn?.();
   root.innerHTML='<div class="cm-shell-card"><div class="cm-toolbar"><span class="cm-tag">Supabase Vault</span><span class="cm-tag">RLS Enabled</span><span class="cm-tag">No Local Storage</span><span class="cm-tag" title="Secrets stay encrypted in Supabase Vault. Only masked metadata is returned to this browser.">ⓘ</span></div></div><div class="cm-vault-grid">'+groups.map(group=>{
    const rows=group.fields.map(field=>providerRows.find(x=>x.provider_id===field.id)||serviceRows.find(x=>(x.provider_id||x.secret_name)===field.id)).filter(Boolean);
    const saved=rows.length>0;
@@ -182,12 +183,12 @@
     return '<label class="cm-vault-field"><small>'+esc(field.label)+'</small><div class="cm-vault-inputrow"><input type="'+(field.type==='text'?'text':'password')+'" autocomplete="new-password" id="cm-key-'+esc(field.id)+'" placeholder="'+esc(placeholder)+'">'+(field.type==='text'?'':'<button class="miniBtn" data-show="'+esc(field.id)+'">Show</button>')+'</div></label>';
    }).join('');
    return '<div class="cm-vault-card" data-provider="'+esc(group.id)+'"><div class="cm-vault-title"><div><h3>'+esc(group.label)+'</h3><small>'+esc(group.category)+' · '+(saved?'Saved':'Not configured')+'</small></div><span class="cm-vault-dot '+(saved?'is-saved':'')+'"></span></div><div class="cm-vault-fields">'+fields+'</div><div class="cm-vault-actions"><button class="miniBtn" data-test="'+esc(group.id)+'">Test Connection</button><button class="btn" data-save="'+esc(group.id)+'">Save to Cloud</button><button class="miniBtn" data-remove="'+esc(group.id)+'">Remove</button></div><div class="cm-vault-status" id="cm-vault-status-'+esc(group.id)+'"></div></div>';
-  }).join('')+'</div><div class="cm-shell-card" style="margin-top:12px"><h3 style="font-size:12px;margin:0 0 6px">Puter</h3><small class="muted" title="Puter uses its own sign-in flow, not a static API key.">ⓘ Sign-in</small><div class="cm-vault-actions"><button class="miniBtn" id="cmPuterConnect">Connect Puter</button></div></div>';
+  }).join('')+'</div><div class="cm-shell-card" style="margin-top:12px"><h3 style="font-size:12px;margin:0 0 6px">Puter</h3><small class="muted" title="Puter uses its own sign-in flow, not a static API key.">ⓘ Sign-in</small><div class="cm-vault-actions"><span class="cm-tag" id="cmPuterState">'+(puterSignedIn?'✓ Connected':'Not connected')+'</span><button class="miniBtn" id="cmPuterConnect" '+(puterSignedIn?'hidden':'')+'>Connect Puter</button></div></div>';
   root.querySelectorAll('[data-show]').forEach(b=>b.onclick=()=>{const i=$('cm-key-'+b.dataset.show);i.type=i.type==='password'?'text':'password';b.textContent=i.type==='password'?'Show':'Hide'});
   root.querySelectorAll('[data-save]').forEach(b=>b.onclick=()=>saveKey(b.dataset.save));
   root.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>removeKey(b.dataset.remove));
   root.querySelectorAll('[data-test]').forEach(b=>b.onclick=()=>testKey(b.dataset.test));
-  $('cmPuterConnect').onclick=async()=>{try{if(!window.puter?.auth?.signIn)throw new Error('Puter sign-in is not available in this browser.');await window.puter.auth.signIn();notify('Puter sign-in completed')}catch(e){notify(e.message||'Puter sign-in failed')}};
+  $('cmPuterConnect').onclick=async()=>{try{if(!window.puter?.auth?.signIn)throw new Error('Puter sign-in is not available in this browser.');await window.puter.auth.signIn();notify('Puter sign-in completed');renderVault()}catch(e){notify(e.message||'Puter sign-in failed')}};
  }
  async function saveKey(id){
   const status=$('cm-vault-status-'+id),textProvider=TEXT_PROVIDERS.find(x=>x[0]===id);
