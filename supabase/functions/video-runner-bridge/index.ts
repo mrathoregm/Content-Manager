@@ -7,7 +7,7 @@ const EXPECTED_REPO="mrathoregm/Content-Manager";
 const EXPECTED_WORKFLOW="mrathoregm/Content-Manager/.github/workflows/generate_video.yml@refs/heads/main";
 const AUDIENCE="content-manager-video-runner";
 async function verifyRunner(req:Request){
- const token=(req.headers.get("Authorization")||"").replace(/^Bearer\\s+/i,"").trim();
+ const token=(req.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"").trim();
  if(!token)throw new Error("Missing runner identity");
  const verified=await jwtVerify(token,jwks,{issuer:"https://token.actions.githubusercontent.com",audience:AUDIENCE,algorithms:["RS256"]});
  const c=verified.payload as Record<string,unknown>;
@@ -23,7 +23,7 @@ Deno.serve(async(req:Request)=>{
  try{await verifyRunner(req);}catch{return json({error:"Unauthorized GitHub Actions runner."},401);}
  const url=Deno.env.get("SUPABASE_URL"),key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
  if(!url||!key)return json({error:"Runner bridge is not configured."},500);
- const base=url.replace(/\\/$/,"");let body:Record<string,unknown>={};try{body=await req.json();}catch{return json({error:"Invalid JSON body."},400);}
+ const base=url.replace(/\/$/,"");let body:Record<string,unknown>={};try{body=await req.json();}catch{return json({error:"Invalid JSON body."},400);}
  const action=String(body.action||"claim");
  try{
   if(action==="claim"){
