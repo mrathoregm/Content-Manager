@@ -6,8 +6,8 @@ on:
     paths:
       - "automation/video_pipeline/**"
       - "supabase/functions/video-job-control/**"
-      - "supabase/functions/video-runner-bridge/**
-      - "supabase/functions/manage-video-pipeline-secrets/**""
+      - "supabase/functions/video-runner-bridge/**"
+      - "supabase/functions/manage-video-pipeline-secrets/**"
       - ".github/workflows/generate_video.yml"
       - ".github/workflows/validate-video-pipeline.yml"
   pull_request:
@@ -15,8 +15,8 @@ on:
     paths:
       - "automation/video_pipeline/**"
       - "supabase/functions/video-job-control/**"
-      - "supabase/functions/video-runner-bridge/**
-      - "supabase/functions/manage-video-pipeline-secrets/**""
+      - "supabase/functions/video-runner-bridge/**"
+      - "supabase/functions/manage-video-pipeline-secrets/**"
       - ".github/workflows/generate_video.yml"
       - ".github/workflows/validate-video-pipeline.yml"
 
@@ -30,6 +30,8 @@ jobs:
           python-version: "3.11"
       - name: Validate Python syntax
         run: python -m py_compile automation/video_pipeline/pipeline.py
+      - name: Install pipeline dependencies
+        run: pip install -r automation/video_pipeline/requirements.txt
       - name: Install FFmpeg for smoke checks
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: Verify FFmpeg and ffprobe
