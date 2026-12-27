@@ -4,7 +4,7 @@ Secrets come from a Supabase Vault bridge authenticated with GitHub Actions OIDC
 Provider keys are never passed as workflow inputs or printed in logs.
 """
 from __future__ import annotations
-import base64, json, os, re, subprocess, sys, textwrap, time
+import base64, json, os, re, shutil, subprocess, sys, textwrap, time, zipfile
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote, urlparse
@@ -558,43 +558,142 @@ def cloudinary_delete_after_verified_publish(asset:dict[str,str],secrets:dict[st
     response=HTTP.post(url,data={"public_id":asset["public_id"],"invalidate":"true"},auth=(key,secret),timeout=TIMEOUT)
     return response.ok and response.json().get("result")=="ok"
 
-def run_job(job:dict[str,Any],credentials:dict[str,Any],token:str)->None:
+
+ARTIFACT_CHUNK_BYTES=8*1024*1024
+ARTIFACT_MAX_BYTES=420*1024*1024
+
+def upload_chunked_artifact(path:Path,job_id:str,kind:str,token:str)->list[str]:
+    paths=[];size=path.stat().st_size
+    if size>ARTIFACT_MAX_BYTES:raise PipelineError("Artifact exceeds the private free-storage safety cap.")
+    with path.open("rb") as stream:
+        part=0
+        while True:
+            chunk=stream.read(ARTIFACT_CHUNK_BYTES)
+            if not chunk:break
+            signed=bridge_call(token,{"action":"artifact_upload_url","job_id":job_id,"kind":kind,"part":part})
+            response=HTTP.put(str(signed["upload_url"]),data=chunk,headers={"Content-Type":"application/octet-stream"},timeout=(20,180))
+            if response.status_code>=400:raise PipelineError("Private artifact upload failed: HTTP "+str(response.status_code))
+            paths.append(str(signed["path"]));part+=1
+    return paths
+
+def persist_artifacts(workdir:Path,final:Path,job_id:str,token:str)->dict[str,Any]|None:
+    try:
+        archive=workdir/"pipeline-artifacts.zip"
+        with zipfile.ZipFile(archive,"w",compression=zipfile.ZIP_DEFLATED,compresslevel=5) as z:
+            for item in sorted(workdir.rglob("*")):
+                if not item.is_file() or item==archive:continue
+                rel=item.relative_to(workdir)
+                z.write(item,arcname=str(rel))
+        bundle_paths=upload_chunked_artifact(archive,job_id,"bundle",token)
+        preview_paths=upload_chunked_artifact(final,job_id,"preview",token)
+        return {"bundle":bundle_paths,"preview":preview_paths,"bundle_bytes":archive.stat().st_size,"preview_bytes":final.stat().st_size,"stored_at":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime())}
+    except Exception as exc:
+        log("Persistent storage unavailable; repair/download will remain disabled for this job: "+str(exc)[:240])
+        return None
+
+def restore_artifacts(parent_job_id:str,workdir:Path,token:str)->dict[str,Any]:
+    data=bridge_call(token,{"action":"artifact_download_urls","job_id":parent_job_id})
+    urls=data.get("bundle") or []
+    if not urls:raise PipelineError("Parent job has no saved intermediate artifacts.")
+    archive=workdir/"restored-artifacts.zip"
+    with archive.open("wb") as output:
+        for url in urls:
+            response=HTTP.get(url,timeout=(20,180));response.raise_for_status();output.write(response.content)
+            if output.tell()>ARTIFACT_MAX_BYTES:raise PipelineError("Saved artifact bundle exceeds the repair safety cap.")
+    with zipfile.ZipFile(archive) as z:
+        for member in z.infolist():
+            target=(workdir/member.filename).resolve()
+            if workdir.resolve() not in target.parents and target!=workdir.resolve():raise PipelineError("Unsafe path in saved artifact bundle.")
+        z.extractall(workdir)
+    archive.unlink(missing_ok=True)
+    state_path=workdir/"pipeline_state.json"
+    if not state_path.exists():raise PipelineError("Saved job state is missing; targeted repair cannot start.")
+    state=json.loads(state_path.read_text(encoding="utf-8"))
+    for section in ("audio","scene_assets"):
+        records=state.get(section,{})
+        for record in records.values():
+            rel=record.get("path") if section=="audio" else record.get("local_path")
+            if rel:
+                absolute=str((workdir/rel).resolve())
+                if section=="audio":record["path"]=absolute
+                else:record["local_path"]=absolute
+    return state
+
+def save_pipeline_state(workdir:Path,scenes:list[dict[str,str]],research:dict[str,Any],ai:dict[str,str],
+                        guardian:dict[str,Any],audio:dict[str,dict[str,Any]],assets:dict[str,dict[str,str]])->None:
+    audio_copy={k:{**v,"path":Path(v["path"]).resolve().relative_to(workdir.resolve()).as_posix()} for k,v in audio.items()}
+    assets_copy={k:{**v,"local_path":Path(v["local_path"]).resolve().relative_to(workdir.resolve()).as_posix()} for k,v in assets.items() if v.get("local_path")}
+    state={"scenes":scenes,"research":research,"ai":ai,"guardian":guardian,"audio":audio_copy,"scene_assets":assets_copy}
+    (workdir/"pipeline_state.json").write_text(json.dumps(state,ensure_ascii=False),encoding="utf-8")
+
+\ndef run_job(job:dict[str,Any],credentials:dict[str,Any],token:str)->None:
     job_id=str(job["id"]);brief=job.get("brief") if isinstance(job.get("brief"),dict) else {}
     providers=credentials.get("ai_providers",[]);secrets=credentials.get("pipeline",{})
     workdir=OUTPUT/job_id;workdir.mkdir(parents=True,exist_ok=True);log("Starting queued job "+job_id)
+    repair=brief.get("_repair") if isinstance(brief.get("_repair"),dict) else None
     try:
-        research=research_topic(brief,secrets);log("Stage 1 complete; sources: "+str(len(research["sources"])))
-        scenes,ai_meta=create_script(brief,research,providers);log("Stage 2 complete; text provider: "+ai_meta["provider"])
-        scenes,guardian=guardian_gate(scenes,research,brief,providers)
-        log("Guardian gate: "+guardian["verdict"])
-        if guardian["verdict"]!="PASS":
-            held={"job_id":job_id,"title":str(brief.get("title") or brief.get("topic") or "Video draft"),
-                  "scenes":scenes,"research":research,"ai":ai_meta,"guardian":guardian,
-                  "production_blocked":True,"rights_review":{"automatic_monetization_guarantee":False},
-                  "next_step":"Guardian did not PASS. Review the report and revise the private draft before media generation."}
-            bridge_call(token,{"action":"update","job_id":job_id,"status":"awaiting_review","result":held,"preview_url":""})
-            log("Media stages skipped: Guardian requires owner review.")
-            return
-        images=generate_scene_images(scenes,workdir,secrets,brief);log("Stage 3 complete; image scenes: "+str(len(images)))
-        audio=generate_voiceovers(scenes,workdir,str(brief.get("language") or "Hindi/Hinglish"),secrets)
-        durations={sid:item["duration_seconds"] for sid,item in audio.items()};log("Stage 4 complete; measured voice tracks: "+str(len(durations)))
-        assets=prepare_video_assets(scenes,images,secrets,workdir);log("Stage 5 complete; scene visuals prepared.")
+        if repair:
+            parent_id=str(repair.get("parent_job_id",""))
+            if not re.fullmatch(r"[0-9a-f-]{36}",parent_id):raise PipelineError("Repair parent job is invalid.")
+            state=restore_artifacts(parent_id,workdir,token)
+            scenes=state["scenes"];research=state["research"];ai_meta=state["ai"];guardian=state["guardian"]
+            audio=state.get("audio",{});assets=state.get("scene_assets",{})
+            stage=str(repair.get("stage","render"));notes=str(repair.get("feedback",""))[:3000]
+            log("Targeted repair requested for stage "+stage)
+            if stage=="research":
+                research=research_topic(brief,secrets)
+                scenes,ai_meta=create_script(brief,research,providers)
+                scenes,guardian=guardian_gate(scenes,research,brief,providers)
+            elif stage=="script":
+                scenes,ai_meta=create_script(brief,research,providers)
+                scenes,guardian=guardian_gate(scenes,research,brief,providers)
+            elif stage=="guardian":
+                report,meta=guardian_review_once(scenes,research,brief,providers,[notes])
+                guardian={**report,"provider":meta,"revisions":0}
+                if report["verdict"]=="REVISE":
+                    scenes=validate_scenes(report.get("revised_scenes"))
+                    second,second_meta=guardian_review_once(scenes,research,brief,providers,report["issues"])
+                    guardian={**second,"provider":second_meta,"revisions":1}
+            if stage in ("research","script","guardian"):
+                if guardian.get("verdict")!="PASS":
+                    held={"job_id":job_id,"title":str(brief.get("title") or brief.get("topic") or "Video draft"),"scenes":scenes,"research":research,"ai":ai_meta,"guardian":guardian,"production_blocked":True,"next_step":"Guardian did not PASS. Review the report before media generation."}
+                    bridge_call(token,{"action":"update","job_id":job_id,"status":"awaiting_review","result":held,"preview_url":""})
+                    return
+                images=generate_scene_images(scenes,workdir,secrets,brief)
+                audio=generate_voiceovers(scenes,workdir,str(brief.get("language") or "Hindi/Hinglish"),secrets)
+                assets=prepare_video_assets(scenes,images,secrets,workdir)
+            elif stage=="images":
+                images=generate_scene_images(scenes,workdir,secrets,brief)
+                assets=prepare_video_assets(scenes,images,secrets,workdir)
+            elif stage=="voice":
+                audio=generate_voiceovers(scenes,workdir,str(brief.get("language") or "Hindi/Hinglish"),secrets)
+            elif stage=="video":
+                images={k:v for k,v in assets.items() if Path(v.get("local_path","")).suffix.lower() in (".jpg",".jpeg",".png",".webp")}
+                assets=prepare_video_assets(scenes,images,secrets,workdir)
+            elif stage!="render":
+                raise PipelineError("Unsupported repair stage.")
+        else:
+            research=research_topic(brief,secrets);log("Stage 1 complete; sources: "+str(len(research["sources"])))
+            scenes,ai_meta=create_script(brief,research,providers);log("Stage 2 complete; text provider: "+ai_meta["provider"])
+            scenes,guardian=guardian_gate(scenes,research,brief,providers)
+            log("Guardian gate: "+guardian["verdict"])
+            if guardian["verdict"]!="PASS":
+                held={"job_id":job_id,"title":str(brief.get("title") or brief.get("topic") or "Video draft"),"scenes":scenes,"research":research,"ai":ai_meta,"guardian":guardian,"production_blocked":True,"rights_review":{"automatic_monetization_guarantee":False},"next_step":"Guardian did not PASS. Review the report and revise the private draft before media generation."}
+                bridge_call(token,{"action":"update","job_id":job_id,"status":"awaiting_review","result":held,"preview_url":""})
+                return
+            images=generate_scene_images(scenes,workdir,secrets,brief);log("Stage 3 complete; image scenes: "+str(len(images)))
+            audio=generate_voiceovers(scenes,workdir,str(brief.get("language") or "Hindi/Hinglish"),secrets)
+            assets=prepare_video_assets(scenes,images,secrets,workdir)
+        durations={sid:item["duration_seconds"] for sid,item in audio.items()}
         final=render_final(scenes,assets,audio,brief,workdir)
+        save_pipeline_state(workdir,scenes,research,ai_meta,guardian,audio,assets)
+        manifest=persist_artifacts(workdir,final,job_id,token)
         cloud_asset=upload_cloudinary(final,job_id,secrets,brief);preview=cloud_asset.get("secure_url","") if cloud_asset else ""
-        result={"job_id":job_id,"title":str(brief.get("title") or brief.get("topic") or "Video draft"),"scenes":scenes,"research":research,"ai":ai_meta,"audio":audio,"scene_assets":assets,"voice_durations_seconds":durations,"total_duration_seconds":round(sum(durations.values()),3),"local_preview_path":str(final.relative_to(ROOT)),"cloudinary":cloud_asset,"guardian":guardian,"rights_review":{"voice_provider_rights_review_required":True,"stock_asset_license_review_required":True,"music_added":bool(brief.get("bgm_license_verified") and brief.get("licensed_bgm_path")),"search_sources_verified":bool(research["sources"]),"automatic_monetization_guarantee":False,"publish_allowed":False},"next_step":"Owner review required. Publishing is disabled until every asset and voice license is verified."}
+        result={"job_id":job_id,"title":str(brief.get("title") or brief.get("topic") or "Video draft"),"scenes":scenes,"research":research,"ai":ai_meta,"audio":audio,"scene_assets":assets,"voice_durations_seconds":durations,"total_duration_seconds":round(sum(durations.values()),3),"local_preview_path":str(final.relative_to(ROOT)),"cloudinary":cloud_asset,"artifact_manifest":manifest,"guardian":guardian,"repair_of":repair.get("parent_job_id") if repair else None,"repair_stage":repair.get("stage") if repair else None,"rights_review":{"voice_provider_rights_review_required":True,"stock_asset_license_review_required":True,"music_added":bool(brief.get("bgm_license_verified") and brief.get("licensed_bgm_path")),"search_sources_verified":bool(research["sources"]),"automatic_monetization_guarantee":False,"publish_allowed":False},"next_step":"Owner review required. Publishing is disabled until every asset and voice license is verified."}
         bridge_call(token,{"action":"update","job_id":job_id,"status":"awaiting_review","result":result,"preview_url":preview})
-        log("Preview ready for human review: "+(preview or str(final)))
+        log("Preview ready for human review: "+(preview or "private Supabase Storage artifacts saved"))
     except Exception as exc:
         try:bridge_call(token,{"action":"update","job_id":job_id,"status":"failed","error_message":str(exc)[:1700],"result":{"job_id":job_id}})
         except Exception:pass
         raise
 
-def main()->int:
-    try:
-        token=get_oidc_token();claimed=bridge_call(token,{"action":"claim"});job=claimed.get("job")
-        if not job:log("No queued jobs. Exiting without using AI/media API quota.");return 0
-        run_job(job,claimed.get("credentials") or {},token);return 0
-    except Exception as exc:
-        log("Worker stopped: "+str(exc)[:1500]);return 1
-
-if __name__=="__main__":sys.exit(main())
