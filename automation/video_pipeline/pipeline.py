@@ -566,7 +566,7 @@ def render_final(scenes:list[dict[str,str]],assets:dict[str,dict[str,str]],audio
     if handle:filters.append("drawtext=textfile='"+ffmpeg_path(handle_file)+"':fontcolor=white:fontsize=28:box=1:boxcolor=black@0.35:boxborderw=10:x=w-tw-40:y=40")
     scene_cursor=0.0
     for scene in scenes:
-        duration=float(audio[scene["scene_id"]]["duration_seconds"])
+        duration=scene_durations[scene["scene_id"]]
         keyword=str(scene.get("meme_overlay_keyword","")).strip()
         if keyword:
             overlay_file=workdir/(scene["scene_id"]+"_meme.txt")
