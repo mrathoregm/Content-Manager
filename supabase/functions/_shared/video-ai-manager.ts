@@ -7,18 +7,19 @@ export type VideoAIRequest = {
   validate?: (text: string) => string | null;
   maxProviders?: number;
   excludeProviders?: string[];
+  ownerId?: string;
 };
 type Provider = { id:string; kind:"gemini"|"openai"; key:string; baseUrl?:string; model:string };
 type ProviderResult = { text:string; provider:string; model:string; usage:unknown; providersTried:string[] };
 type VaultProvider = { provider_id:string; api_key:string; model:string|null; priority:number };
 
-async function loadVaultProviders():Promise<VaultProvider[]> {
+async function loadVaultProviders(ownerId:string):Promise<VaultProvider[]> {
   const url=Deno.env.get("SUPABASE_URL");
   const key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if(!url||!key) return [];
   try {
     const response=await fetch(url.replace(/\\/$/,"")+"/rest/v1/rpc/get_video_ai_provider_runtime_secrets",{
-      method:"POST",headers:{"apikey":key,"Authorization":"Bearer "+key,"Content-Type":"application/json"},body:"{}",signal:AbortSignal.timeout(8000)
+      method:"POST",headers:{"apikey":key,"Authorization":"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify({p_owner_id:ownerId}),signal:AbortSignal.timeout(8000)
     });
     if(!response.ok) { console.warn("Vault provider lookup unavailable:",response.status); return []; }
     const rows=await response.json();
@@ -112,7 +113,7 @@ async function callProvider(provider:Provider, systemInstruction:string, prompt:
 
 export async function generateWithProviderChain(request:VideoAIRequest):Promise<ProviderResult> {
   const excluded = new Set((request.excludeProviders || []).map(x=>String(x).toLowerCase()));
-  const vaultProviders = await loadVaultProviders();
+  const vaultProviders = request.ownerId ? await loadVaultProviders(request.ownerId) : [];
   const providers = configuredProviders(vaultProviders).filter(provider=>!excluded.has(provider.id));
   if (!providers.length) throw new Error("No video AI provider is configured. Add provider API keys as Supabase Edge Function Secrets.");
   const tried:string[]=[];
