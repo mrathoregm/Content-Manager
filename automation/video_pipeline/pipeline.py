@@ -187,7 +187,7 @@ def validate_scenes(value:Any)->list[dict[str,str]]:
 def create_script(brief:dict[str,Any],research:dict[str,Any],providers:list[dict[str,Any]])->tuple[list[dict[str,str]],dict[str,str]]:
     system=("You are a copyright-conscious short-video scriptwriter and scene director. Create original work only. "
             "Never reproduce movie/TV dialogue, lyrics, creator scripts, famous meme catchphrases, copyrighted characters, "
-            "or imitate a living creator. Use research as factual context, never copy its wording. Avoid unsupported claims. " "If brief.voiceover_text is supplied, preserve the exact narration wording and punctuation; divide it into scene voiceover_text segments in order without adding, deleting or rewriting spoken words. "
+            "or imitate a living creator. Use research as factual context, never copy its wording. Avoid unsupported claims. " "If brief.custom_voiceover_text is supplied, preserve the exact narration wording and punctuation; divide it into scene voiceover_text segments in order without adding, deleting or rewriting spoken words. "
             "Return valid JSON only with a top-level scenes array. Each scene must contain scene_id, voiceover_text, "
             "visual_type (image or video), visual_prompt, meme_overlay_keyword, bgm_mood. Do not request copyrighted music.")
     prompt=json.dumps({"brief":brief,"research":research,"voiceover_text":brief.get("custom_voiceover_text") or None,"instructions":{"scene_count":"Usually 4-8 scenes appropriate to duration.","hook":"Hook in first 2 seconds, clear payoff, natural CTA.","visuals":"Original generic visual prompts; no brand logos or celebrity likenesses.","meme":"Short original reaction label, not a famous meme image or dialogue.","music":"Mood only; no copyrighted song or artist names."}},ensure_ascii=False)
@@ -201,10 +201,15 @@ def create_script(brief:dict[str,Any],research:dict[str,Any],providers:list[dict
             continue
         try:
             raw,model=call_text_provider(provider,system,prompt)
-            try:scenes=validate_scenes(parse_json_payload(raw))
+            try:
+                scenes=validate_scenes(parse_json_payload(raw))
+                if brief.get("custom_voiceover_text") and re.sub(r"\\s+","", "".join(s["voiceover_text"] for s in scenes))!=re.sub(r"\\s+","",str(brief["custom_voiceover_text"])):
+                    raise PipelineError("Generated scene narration did not preserve the supplied voiceover script exactly.")
             except Exception as issue:
                 repair=prompt+"\n\nYour previous response failed validation: "+str(issue)+"\nReturn corrected complete JSON only.\nPrevious response:\n"+raw[:8000]
                 raw,model=call_text_provider(provider,system,repair);scenes=validate_scenes(parse_json_payload(raw))
+                if brief.get("custom_voiceover_text") and re.sub(r"\\s+","", "".join(s["voiceover_text"] for s in scenes))!=re.sub(r"\\s+","",str(brief["custom_voiceover_text"])):
+                    raise PipelineError("Repaired scene narration did not preserve the supplied voiceover script exactly.")
             return scenes,{"provider":pid,"model":model,"fallback_order":"Groq -> OpenRouter Free -> Gemini"}
         except Exception as exc:
             failures.append(pid+": "+str(exc)[:200]);log("Text provider fallback: "+pid+" failed.")
