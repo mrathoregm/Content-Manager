@@ -218,10 +218,10 @@
         const result=await runCreatorAI(action,stepTopic);
         if(!result)throw new Error('The '+action+' step did not return a successful result. Check the existing AI agent output and retry.');
         outputs.push({action,result});
-        memory.stageRuns.push({action,label:labelAction(action),task:stepTopic.slice(0,1800),provider:String(result.provider||'configured AI'),model:String(result.model||'not reported'),providers_tried:Array.isArray(result.providers_tried)?result.providers_tried:[],output:typeof result.output==='string'?result.output:JSON.stringify(result.output||result),status:'Completed',waiting:!autoMode});
+        memory.stageRuns.push({action,label:labelAction(action),task:stepTopic.slice(0,1800),provider:String(result.provider||'configured AI'),model:String(result.model||'not reported'),providers_tried:Array.isArray(result.providers_tried)?result.providers_tried:[],output:typeof result.output==='string'?result.output:JSON.stringify(result.output||result),status:autoMode?'Completed':'Awaiting approval',waiting:!autoMode});
         persistMemory();renderWorkflow();
         addTurn('assistant',labelAction(action)+' · Provider: '+String(result.provider||'configured AI')+' · Model: '+String(result.model||'not reported')+' · Tried: '+(Array.isArray(result.providers_tried)?result.providers_tried.join(' → '):String(result.provider||'one provider')));
-        if(!autoMode){await waitForStageApproval();memory.stageRuns[memory.stageRuns.length-1].waiting=false;renderWorkflow();persistMemory();}
+        if(!autoMode){await waitForStageApproval();memory.stageRuns[memory.stageRuns.length-1].waiting=false;memory.stageRuns[memory.stageRuns.length-1].status=autoMode?'Auto-approved':'Approved';renderWorkflow();persistMemory();}
         const raw=typeof result.output==='string'?result.output:JSON.stringify(result.output||result);
         if(action==='quality_check'){
           const report=parseGuardianReport(raw);
