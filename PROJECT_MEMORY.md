@@ -275,7 +275,7 @@ Before adding another feature, verify the live Creator Autopilot with a signed-i
 ### 2026-12-27 — First-party Core Intelligence foundation (development branch only)
 
 - User clarified that Content Manager itself must have intelligence, not merely act as a dashboard for external AI services. The website must understand natural-language instructions, plan tasks, coordinate specialist agents, retain workspace memory, and use external models as tools.
-- Development branch: `ai-studio-rebuild`, based on the currently verified `main` commit `671f34cfd2708572726541b90527a2c108c32375`. Latest branch commit at this update: `aad580cca6ed7b8e1a9d981d24f310e6a0ee188b`. Branch is 15 commits ahead of main. Draft PR #1 is open: https://github.com/mrathoregm/Content-Manager/pull/1. **Not merged and not deployed to GitHub Pages.**
+- Development branch: `ai-studio-rebuild`, based on the currently verified `main` commit `671f34cfd2708572726541b90527a2c108c32375`. Latest branch commit at this update: `8bb665be522041d345274739f24a56e830a41dfe`. Branch is 16 commits ahead of main. Draft PR #1 is open: https://github.com/mrathoregm/Content-Manager/pull/1. **Not merged and not deployed to GitHub Pages.**
 - Added `assets/js/core-intelligence.js` and loaded it from `index.html` with cache version `v=4`.
   - Adds a native Content Manager Intelligence panel to Overview, with Hindi/Hinglish free-text input and quick prompts.
   - Includes local intent/planning fallback, category and duration inference, specialist-agent plan display, serial action execution, and passes prior agent outputs into later steps.
