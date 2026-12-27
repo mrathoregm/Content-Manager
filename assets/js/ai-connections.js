@@ -1,6 +1,4 @@
-/* AI Connections Hub — sequential, test-gated provider onboarding.
- * API secrets are never collected in the browser or stored in workspace tables.
- */
+/* AI Connections Hub — sequential provider onboarding. Keys are sent only to the authenticated Edge Function and stored encrypted in Supabase Vault. */
 (() => {
   'use strict';
   const rootId = 'cmConnectionsRoot';
@@ -30,10 +28,27 @@
   #cmConnections .connResult.ok{border:1px solid #58d6a344;color:#a8f0d2}
   #cmConnections .connResult.bad{border:1px solid #ff9c7844;color:#ffc2a8}
   #cmConnections .connNext{padding:16px;border:1px dashed #ffffff25;border-radius:16px;color:#8795b2;font-size:10px;line-height:1.6}
+
+  #cmConnections .connFormGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+  #cmConnections .connFormGrid label{display:grid;gap:6px;font-size:10px;color:#cbd5eb}
+  #cmConnections .connFormGrid .wide{grid-column:1/-1}
+  #cmConnections .connOptional{color:#91a0be;font-weight:400}
+  #cmConnections .connInput{width:100%;min-width:0;box-sizing:border-box;border:1px solid #ffffff20;border-radius:10px;background:#0b1222;color:#eef3ff;padding:11px 12px;font:12px inherit;outline:none}
+  #cmConnections .connInput:focus{border-color:#9b8cff}
+  #cmConnections .connProviderList{display:grid;gap:8px;margin-top:10px}
+  #cmConnections .connProviderRow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px;border:1px solid #ffffff14;border-radius:12px;background:#ffffff05}
+  #cmConnections .connProviderRow b{display:block;font-size:11px}
+  #cmConnections .connProviderRow small{display:block;font-size:9px;color:#94a2bf;margin-top:4px;overflow-wrap:anywhere}
+  #cmConnections .connDelete{border:1px solid #ff9c7844;border-radius:9px;background:#ff9c7810;color:#ffc2a8;padding:7px 9px;font-size:9px}
+  #cmConnections .connEmpty{font-size:10px;color:#91a0be;padding:12px;border:1px dashed #ffffff20;border-radius:10px}
+  @media(max-width:520px){#cmConnections .connFormGrid{grid-template-columns:1fr}#cmConnections .connFormGrid .wide{grid-column:auto}}
   `;
   const $ = id => document.getElementById(id);
   let state = { manager: { status: 'not_tested', provider: null, model: null, testedAt: null }, gemini: { status: 'not_tested', model: null, testedAt: null }, updatedAt: null };
   let busy = false;
+  let savingProvider = false;
+  let providerConfigs = [];
+  const escapeHtml = value => String(value??'').replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
 
   function currentUser(){ try { return typeof user !== 'undefined' ? user : window.user || null; } catch (_) { return window.user || null; } }
   function currentDb(){ try { return typeof db !== 'undefined' ? db : window.db || null; } catch (_) { return window.db || null; } }
@@ -53,13 +68,30 @@
             <div class="connStep"><span class="connNum">3</span><div><b>Priority order सेट करें</b><p>AI_PROVIDER_ORDER में provider IDs comma-separated रखें। जो provider configured नहीं होगा, Manager उसे skip करेगा।</p></div></div>
           </div>
           <div class="connActions">
-            <button class="btn secondary" id="cmOpenSecrets" type="button">Open Supabase Secrets ↗</button>
+            
             <button class="btn ghost" id="cmTestGemini" type="button" ${busy?'disabled':''}>${busy?'Testing…':'Test Manager Queue (बाद में)'}</button>
           </div>
           <div class="connNote">Last verified provider: ${ok?activeProvider:'—'}${state.manager?.model?' · '+state.manager.model:''}${state.manager?.testedAt?' · '+new Date(state.manager.testedAt).toLocaleString():''}</div>
           <div id="cmGeminiResult" class="connResult" style="display:none"></div>
         </div>
-        <div class="connCard">
+        
+        <div class="connCard" id="cmProviderManagerCard">
+          <div class="connTop"><div><h3>अपने AI Providers यहीं जोड़ें</h3><div class="connMeta">Secure in-app setup · encrypted Supabase Vault storage</div></div><span class="connStatus ok">No test / no quota used</span></div>
+          <div class="connNote">API key सिर्फ Save करते समय सुरक्षित server endpoint को भेजी जाती है। Browser storage, creator profile और सामान्य database table में key नहीं रखी जाती। बाद में key दोबारा दिखाई नहीं जाएगी; बदलने के लिए नई key save करें।</div>
+          <div class="connFormGrid">
+            <label>AI Provider<select id="cmProviderSelect" class="connInput">
+              <option value="gemini">Google Gemini</option><option value="groq">Groq</option><option value="openrouter">OpenRouter</option><option value="openai">OpenAI</option><option value="deepseek">DeepSeek</option><option value="mistral">Mistral</option>
+            </select></label>
+            <label>Priority (1 = first)<input id="cmProviderPriority" class="connInput" type="number" min="1" max="99" value="${Math.max(1,providerConfigs.length+1)}"></label>
+            <label class="wide">API Key<input id="cmProviderKey" class="connInput" type="password" autocomplete="new-password" placeholder="Paste provider API key here"></label>
+            <label class="wide">Model ID <span class="connOptional">(OpenRouter के लिए जरूरी)</span><input id="cmProviderModel" class="connInput" type="text" autocomplete="off" placeholder="e.g. provider/model-name (optional for most providers)"></label>
+          </div>
+          <div class="connActions"><button class="btn primary" id="cmSaveProvider" type="button" ${savingProvider?'disabled':''}>${savingProvider?'Saving securely…':'Save API Key Securely'}</button></div>
+          <div id="cmProviderSaveResult" class="connResult" style="display:none"></div>
+          <div class="connNote"><b>Saved providers</b> — keys are masked. Use priority numbers to choose the order.</div>
+          <div id="cmProviderList" class="connProviderList">${renderProviderList()}</div>
+        </div>
+<div class="connCard">
           <div class="connTop"><div><h3>Supported AI providers</h3><div class="connMeta">Add only the ones you want; order controls priority</div></div><span class="connStatus">No tests run automatically</span></div>
           <div class="connSteps">
             <div class="connStep"><span class="connNum">1</span><div><b>Google Gemini</b><p>Secret: <b>GEMINI_API_KEY</b> · Optional model: GEMINI_MODEL</p></div></div>
@@ -74,7 +106,9 @@
         </div>
         <div class="connCard"><div class="connTop"><div><h3>Web Research</h3><div class="connMeta">Separate from AI providers</div></div><span class="connStatus ok">Keyless search fallback in code</span></div><p class="connNote">Tavily keyless mode और Google News RSS source leads के रूप में इस्तेमाल होते हैं। ये AI agents नहीं हैं और social-platform trend rankings का प्रमाण नहीं हैं। जरूरत पड़ने पर TAVILY_API_KEY अलग server-side secret के रूप में जोड़ी जा सकती है। Web research हर task पर जरूरत के अनुसार होगी; permanent knowledge archive नहीं बनाया जाएगा।</p></div>
       </div>`;
-    $('cmOpenSecrets').onclick=()=>window.open('https://supabase.com/dashboard/project/'+PROJECT+'/settings/functions','_blank','noopener');
+    const saveButton=$('cmSaveProvider'); if(saveButton)saveButton.onclick=saveProvider;
+    const providerSelect=$('cmProviderSelect'); if(providerSelect)providerSelect.onchange=updateProviderFields;
+    document.querySelectorAll('[data-delete-provider]').forEach(button=>button.onclick=()=>deleteProvider(button.dataset.deleteProvider));
     $('cmTestGemini').onclick=testGemini;
   }
   async function load(){
