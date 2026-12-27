@@ -1,5 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
+declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void };
+
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -46,7 +48,7 @@ async function runTrendResearchInBackground(args: {
     } catch (error) { console.warn("Topic-specific news feed unavailable:", String(error)); }
     const topicTokens = topic.toLowerCase().split(/[^a-z0-9\u0900-\u097f]+/).filter((word) => word.length >= 3);
     const freshCutoff = Date.now() - 90 * 24 * 60 * 60 * 1000;
-    const rssSources = parseFeed(xml).filter((item) => {
+    const rssSources: Array<{title:string;url:string;published?:string;content?:string;score?:number;source_type:string}> = parseFeed(xml).filter((item) => {
       const title = item.title.toLowerCase();
       const relevant = !topicTokens.length || topicTokens.some((word) => title.includes(word));
       const publishedAt = Date.parse(item.published);
