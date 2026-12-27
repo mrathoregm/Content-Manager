@@ -5,6 +5,8 @@ on:
     branches: [video-pipeline-foundation]
     paths:
       - "automation/video_pipeline/**"
+      - "assets/js/pipeline-studio.js"
+      - "index.html"
       - "supabase/functions/video-job-control/**"
       - "supabase/functions/video-runner-bridge/**"
       - "supabase/functions/manage-video-pipeline-secrets/**"
@@ -14,6 +16,8 @@ on:
     branches: [main]
     paths:
       - "automation/video_pipeline/**"
+      - "assets/js/pipeline-studio.js"
+      - "index.html"
       - "supabase/functions/video-job-control/**"
       - "supabase/functions/video-runner-bridge/**"
       - "supabase/functions/manage-video-pipeline-secrets/**"
@@ -28,6 +32,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - name: Validate pipeline browser JavaScript syntax
+        run: node --check assets/js/pipeline-studio.js
       - name: Validate Python syntax
         run: python -m py_compile automation/video_pipeline/pipeline.py
       - name: Install pipeline dependencies
