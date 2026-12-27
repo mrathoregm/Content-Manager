@@ -10,7 +10,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 });
 const ALLOWED_ACTIONS = new Set([
   "trend_research", "ideas", "script", "production_pack",
-  "quality_check", "series_plan", "copyright_review", "meme_audio_research",
+  "quality_check", "series_plan", "copyright_review", "meme_audio_research", "revise_content",
 ]);
 
 function extractJson(text: string) {
@@ -78,7 +78,7 @@ Deno.serve(async (req: Request) => {
     "Never claim an action has already completed. Return a plan, not fabricated results. Keep plan to at most five actions.",
     "Respect saved preferences and previous context. Only propose memory_updates for stable preferences explicitly stated by the user, not temporary instructions.",
     'Return ONLY valid JSON with this exact shape: {"intent":"short_intent","summary":"one sentence understanding","response":"brief helpful Hindi response","plan":[{"agent":"Scout","action":"trend_research","reason":"why"}],"memory_updates":["stable preference"],"requires_approval":true}.',
-    "Valid action values: trend_research, ideas, script, production_pack, quality_check, series_plan, copyright_review, meme_audio_research. Do not invent other action values.",
+    "Valid action values: trend_research, ideas, script, production_pack, quality_check, series_plan, copyright_review, meme_audio_research, revise_content. Use revise_content only when an existing draft or Guardian revision brief is included. Do not invent other action values.",
     "CREATOR PROFILE: " + profile,
     "WORKSPACE MEMORY: " + memory,
     "USER INSTRUCTION: " + message,
