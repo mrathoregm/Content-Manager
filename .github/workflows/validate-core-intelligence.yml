@@ -9,6 +9,7 @@ on:
       - "index.html"
       - "supabase/functions/creator-brain/**"
       - "supabase/functions/creator-ai/**"
+      - "supabase/functions/manage-video-ai-keys/**"
       - "supabase/functions/_shared/**"
       - ".github/workflows/validate-core-intelligence.yml"
   pull_request:
@@ -37,4 +38,4 @@ jobs:
         with:
           deno-version: v2.x
       - name: Type-check Video Manager Edge Functions
-        run: deno check --no-lock supabase/functions/creator-brain/index.ts supabase/functions/creator-ai/index.ts
+        run: deno check --no-lock supabase/functions/creator-brain/index.ts supabase/functions/creator-ai/index.ts supabase/functions/manage-video-ai-keys/index.ts

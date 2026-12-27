@@ -90,6 +90,7 @@ Deno.serve(async (req: Request) => {
   let generated:any;
   try {
     generated = await generateWithProviderChain({
+    ownerId: String(authUser?.id || ""),
     systemInstruction: "You are Video Manager. Return only valid JSON matching the exact plan schema. Stay strictly within video production. Do not invent actions or claim work is complete.",
     prompt,
     generationConfig: { temperature: 0.2, maxOutputTokens: 1800, responseMimeType: "application/json" },

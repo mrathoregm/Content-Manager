@@ -1,5 +1,5 @@
 // Shared video-only AI provider manager.
-// API keys are read only from Supabase Edge Function Secrets; never from browser/database.
+// API keys are read from encrypted Supabase Vault at runtime, with Edge Function Secrets as a backwards-compatible fallback.
 export type VideoAIRequest = {
   systemInstruction: string;
   prompt: string;
@@ -7,11 +7,27 @@ export type VideoAIRequest = {
   validate?: (text: string) => string | null;
   maxProviders?: number;
   excludeProviders?: string[];
+  ownerId?: string;
 };
 type Provider = { id:string; kind:"gemini"|"openai"; key:string; baseUrl?:string; model:string };
 type ProviderResult = { text:string; provider:string; model:string; usage:unknown; providersTried:string[] };
+type VaultProvider = { provider_id:string; api_key:string; model:string|null; priority:number };
 
-function configuredProviders(): Provider[] {
+async function loadVaultProviders(ownerId:string):Promise<VaultProvider[]> {
+  const url=Deno.env.get("SUPABASE_URL");
+  const key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if(!url||!key) return [];
+  try {
+    const response=await fetch(url.replace(/\/$/,"")+"/rest/v1/rpc/get_video_ai_provider_runtime_secrets",{
+      method:"POST",headers:{"apikey":key,"Authorization":"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify({p_owner_id:ownerId}),signal:AbortSignal.timeout(8000)
+    });
+    if(!response.ok) { console.warn("Vault provider lookup unavailable:",response.status); return []; }
+    const rows=await response.json();
+    return Array.isArray(rows)?rows.filter(row=>row?.provider_id&&row?.api_key):[];
+  } catch(error) { console.warn("Vault provider lookup failed:",String(error)); return []; }
+}
+
+function configuredProviders(vaultProviders:VaultProvider[]=[]): Provider[] {
   const providers = new Map<string,Provider>();
   const add = (id:string, kind:"gemini"|"openai", keyEnv:string, modelEnv:string, defaultModel:string, baseUrl?:string) => {
     const key = Deno.env.get(keyEnv);
@@ -42,9 +58,21 @@ function configuredProviders(): Provider[] {
     }
   } catch (error) { console.warn("CUSTOM_AI_PROVIDERS is not valid JSON:",String(error)); }
 
+  const vaultOrder:Provider[]=[];
+  const baseUrls:Record<string,string>={groq:"https://api.groq.com/openai/v1",openrouter:"https://openrouter.ai/api/v1",openai:"https://api.openai.com/v1",deepseek:"https://api.deepseek.com/v1",mistral:"https://api.mistral.ai/v1"};
+  for(const row of vaultProviders) {
+    const id=String(row.provider_id).toLowerCase();
+    if(!["gemini","groq","openrouter","openai","deepseek","mistral"].includes(id)) continue;
+    const model=String(row.model||({gemini:"gemini-3.8-flash",groq:"openai/gpt-oss-120b",openai:"gpt-4.1-mini",deepseek:"deepseek-chat",mistral:"mistral-small-latest"} as Record<string,string>)[id]||"");
+    if(!model) continue;
+    const provider:Provider={id,kind:id==="gemini"?"gemini":"openai",key:String(row.api_key),model,baseUrl:baseUrls[id]};
+    providers.set(id,provider);
+    vaultOrder.push(provider);
+  }
   const requested = (Deno.env.get("AI_PROVIDER_ORDER") || "gemini,groq,openrouter,openai,deepseek,mistral")
     .split(",").map(x=>x.trim().toLowerCase()).filter(Boolean);
-  const ordered = requested.map(id=>providers.get(id)).filter((x):x is Provider=>!!x);
+  const ordered:Provider[]=[...vaultOrder];
+  for (const id of requested) { const provider=providers.get(id); if(provider&&!ordered.some(x=>x.id===id)) ordered.push(provider); }
   for (const [id,provider] of providers) if (!ordered.some(x=>x.id===id)) ordered.push(provider);
   return ordered;
 }
@@ -85,7 +113,8 @@ async function callProvider(provider:Provider, systemInstruction:string, prompt:
 
 export async function generateWithProviderChain(request:VideoAIRequest):Promise<ProviderResult> {
   const excluded = new Set((request.excludeProviders || []).map(x=>String(x).toLowerCase()));
-  const providers = configuredProviders().filter(provider=>!excluded.has(provider.id));
+  const vaultProviders = request.ownerId ? await loadVaultProviders(request.ownerId) : [];
+  const providers = configuredProviders(vaultProviders).filter(provider=>!excluded.has(provider.id));
   if (!providers.length) throw new Error("No video AI provider is configured. Add provider API keys as Supabase Edge Function Secrets.");
   const tried:string[]=[];
   const failures:string[]=[];
