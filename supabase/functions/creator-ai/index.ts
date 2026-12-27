@@ -323,7 +323,8 @@ Deno.serve(async (req: Request) => {
     }
   }
 
-  const model = Deno.env.get("GEMINI_MODEL") || "gemini-3.8-flash";
+  const configuredModel = Deno.env.get("GEMINI_MODEL") || "gemini-3.8-flash";
+  const modelCandidates = [...new Set([configuredModel, "gemini-3.5-flash-lite", "gemini-3.8-flash"])];
   const requestBody: Record<string, unknown> = {
     system_instruction: {
       parts: [{ text: "You are a careful, practical AI creator assistant for one Indian creator. Never claim to have published content, edited a video file, or verified a live metric unless you actually did. Prefer original, monetization-safe work. Be concise but useful. Do not invent facts or sources." }],
@@ -333,20 +334,36 @@ Deno.serve(async (req: Request) => {
   };
 
 
-  let aiResponse: Response;
-  try {
-    aiResponse = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
-      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(requestBody), signal: AbortSignal.timeout(32000) },
-    );
-  } catch (error) {
-    const timedOut = error instanceof DOMException && error.name === "TimeoutError";
-    return json({ error: timedOut ? "Gemini took longer than 32 seconds. Please retry; no idea was saved." : "Could not reach Gemini. Check the connection and retry." }, 504);
+  let result: any = null;
+  let model = configuredModel;
+  let lastProviderError = "Gemini could not complete this task.";
+  for (let attempt = 0; attempt < modelCandidates.length; attempt++) {
+    model = modelCandidates[attempt];
+    try {
+      const response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(requestBody), signal: AbortSignal.timeout(24000) },
+      );
+      const data = await response.json().catch(() => ({}));
+      if (response.ok) {
+        result = data;
+        break;
+      }
+      lastProviderError = data?.error?.message || "Gemini returned HTTP " + response.status;
+      const retryable = [408, 429, 500, 502, 503, 504].includes(response.status);
+      if (!retryable || attempt === modelCandidates.length - 1) {
+        return json({ error: lastProviderError, provider_status: response.status }, response.status === 429 ? 429 : 502);
+      }
+      console.warn("Creator task model unavailable; trying fallback:", model, response.status);
+    } catch (error) {
+      lastProviderError = error instanceof Error ? error.message : String(error);
+      if (attempt === modelCandidates.length - 1) break;
+      console.warn("Creator task model attempt failed; trying fallback:", model, lastProviderError);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 900 * (attempt + 1)));
   }
-  const result = await aiResponse.json().catch(() => ({}));
-  if (!aiResponse.ok) {
-    const message = result?.error?.message || "The AI provider could not complete this task.";
-    return json({ error: message, provider_status: aiResponse.status }, aiResponse.status === 429 ? 429 : 502);
+  if (!result) {
+    return json({ error: "All configured Gemini models are temporarily unavailable. " + lastProviderError, provider_status: 503 }, 503);
   }
 
   const parts = result?.candidates?.[0]?.content?.parts || [];
