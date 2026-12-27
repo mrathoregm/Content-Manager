@@ -38,4 +38,4 @@ jobs:
         with:
           deno-version: v2.x
       - name: Type-check Video Manager Edge Functions
-        run: deno check --no-lock supabase/functions/creator-brain/index.ts supabase/functions/creator-ai/index.ts
+        run: deno check --no-lock supabase/functions/creator-brain/index.ts supabase/functions/creator-ai/index.ts supabase/functions/manage-video-ai-keys/index.ts
