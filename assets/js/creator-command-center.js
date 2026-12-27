@@ -132,9 +132,9 @@
  function renderVault(){
   const root=$('cmApiVault');if(!root)return;
   const cards=[...TEXT_PROVIDERS.map(([id,label,model])=>({id,label,kind:'text',model})),...SERVICE.map(([id,label,category])=>({id,label,kind:'service',category}))];
-  root.innerHTML='<div class="cm-shell-card"><div class="cm-toolbar"><span class="cm-tag">Supabase Vault</span><span class="cm-tag">RLS Enabled</span><span class="cm-tag">No Local Storage</span></div><div class="muted" style="font-size:10px;margin-top:10px">Credentials are encrypted in Supabase Vault. This page only displays masked metadata; plaintext keys are never fetched back to the browser.</div></div><div class="cm-vault-grid">'+cards.map(item=>{
+  root.innerHTML='<div class="cm-shell-card"><div class="cm-toolbar"><span class="cm-tag">Supabase Vault</span><span class="cm-tag">RLS Enabled</span><span class="cm-tag">No Local Storage</span><span class="cm-tag" title="Secrets stay encrypted in Supabase Vault. Only masked metadata is returned to this browser.">ⓘ</span></div></div><div class="cm-vault-grid">'+cards.map(item=>{
    const saved=providerRows.find(x=>x.provider_id===item.id)||serviceRows.find(x=>(x.provider_id||x.secret_name)===item.id);
-   return '<div class="cm-vault-card" data-provider="'+esc(item.id)+'"><h3>'+esc(item.label)+'</h3><small>'+esc(item.category||'Text generation')+' · '+(saved?'Saved · '+esc(saved.masked_key||'••••••••'):'Not configured')+'</small><input type="password" autocomplete="new-password" id="cm-key-'+esc(item.id)+'" placeholder="Paste API key"><div class="cm-vault-actions"><button class="miniBtn" data-show="'+esc(item.id)+'">Show</button><button class="miniBtn" data-test="'+esc(item.id)+'">Test Connection</button><button class="btn" data-save="'+esc(item.id)+'">Save to Cloud</button></div><div class="cm-vault-status" id="cm-vault-status-'+esc(item.id)+'"></div></div>';
+   return '<div class="cm-vault-card" data-provider="'+esc(item.id)+'"><h3>'+esc(item.label)+'</h3><small>'+esc(item.category||'Text generation')+' · '+(saved?'Saved · '+esc(saved.masked_key||'••••••••'):'Not configured')+'</small><input type="password" autocomplete="new-password" id="cm-key-'+esc(item.id)+'" placeholder="'+(saved?.masked_key||'••••••••••••')+'"><div class="cm-vault-actions"><button class="miniBtn" data-show="'+esc(item.id)+'">Show</button><button class="miniBtn" data-test="'+esc(item.id)+'">Test Connection</button><button class="btn" data-save="'+esc(item.id)+'">Save to Cloud</button></div><div class="cm-vault-status" id="cm-vault-status-'+esc(item.id)+'"></div></div>';
   }).join('')+'</div><div class="cm-shell-card" style="margin-top:12px"><h3 style="font-size:12px;margin:0 0 6px">Puter</h3><small class="muted">Puter uses its own sign-in flow, not a static API key.</small><div class="cm-vault-actions"><button class="miniBtn" id="cmPuterConnect">Connect Puter</button></div></div>';
   root.querySelectorAll('[data-show]').forEach(b=>b.onclick=()=>{const i=$('cm-key-'+b.dataset.show);i.type=i.type==='password'?'text':'password';b.textContent=i.type==='password'?'Show':'Hide'});
   root.querySelectorAll('[data-save]').forEach(b=>b.onclick=()=>saveKey(b.dataset.save,b.closest('.cm-vault-card')));
@@ -151,14 +151,40 @@
   }catch(e){status.textContent='Save failed: '+(e.message||'Try again')}
  }
  async function testKey(id,card){
-  const status=$('cm-vault-status-'+id),isText=TEXT_PROVIDERS.some(x=>x[0]===id);
-  if(!isText){status.textContent='Provider-specific test adapter pending';return}
-  status.textContent='Testing · may use a small amount of provider quota…';
-  const excluded=TEXT_PROVIDERS.map(x=>x[0]).filter(x=>x!==id);
+  const status=$('cm-vault-status-'+id),input=$('cm-key-'+id),key=input?.value?.trim()||'';
+  const isText=TEXT_PROVIDERS.some(x=>x[0]===id);
+  if(isText){
+   status.textContent='Testing · small token request…';
+   const excluded=TEXT_PROVIDERS.map(x=>x[0]).filter(x=>x!==id);
+   try{const out=await executeAI('quality_check','Return only the exact text CONNECTION_OK. This is a minimal connectivity check.',excluded);status.textContent=/CONNECTION_OK/i.test(out)?'Connected':'Response received';}
+   catch(e){status.textContent='Test failed: '+(e.message||'Connection error')}return;
+  }
+  if(!key){status.textContent='Re-enter key to test';return}
+  if(id==='cloudflare_account_id'||id==='azure_speech_region'||id==='cloudinary_cloud_name'){status.textContent='Configuration field';return}
   try{
-   const out=await executeAI('quality_check','Return only the exact text CONNECTION_OK. This is a one-token connectivity check; do not perform other work.',excluded);
-   status.textContent=/CONNECTION_OK/i.test(out)?'Connected':'Response received; review provider output';
-  }catch(e){status.textContent='Test failed: '+(e.message||'Connection error')}
+   status.textContent='Testing…';
+   let response;
+   if(id==='huggingface_token')response=await fetch('https://huggingface.co/api/whoami-v2',{headers:{Authorization:'Bearer '+key}});
+   else if(id==='azure_speech_key'){
+    const region=$('cm-key-azure_speech_region')?.value?.trim();if(!region)throw new Error('Enter Azure region in its field first');
+    response=await fetch('https://'+region+'.api.cognitive.microsoft.com/sts/v1.0/issueToken',{method:'POST',headers:{'Ocp-Apim-Subscription-Key':key}});
+   }else if(id==='cloudflare_api_token'){
+    const account=$('cm-key-cloudflare_account_id')?.value?.trim();if(!account)throw new Error('Enter Cloudflare Account ID first');
+    response=await fetch('https://api.cloudflare.com/client/v4/accounts/'+encodeURIComponent(account)+'/tokens/verify',{headers:{Authorization:'Bearer '+key}});
+   }else if(id==='pexels_api_key')response=await fetch('https://api.pexels.com/videos/popular?per_page=1',{headers:{Authorization:key}});
+   else if(id==='pixabay_api_key')response=await fetch('https://pixabay.com/api/?key='+encodeURIComponent(key)+'&q=creator&per_page=3');
+   else if(id==='tavily_api_key'||id==='serper_api_key'){
+    if(!confirm('This test may use one search credit. Continue?')){status.textContent='Test cancelled';return}
+    const url=id==='tavily_api_key'?'https://api.tavily.com/search':'https://google.serper.dev/search';
+    const body=id==='tavily_api_key'?{api_key:key,query:'connection test',max_results:1,search_depth:'basic'}:{q:'connection test',num:1};
+    response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',...(id==='serper_api_key'?{'X-API-KEY':key}:{})},body:JSON.stringify(body)});
+   }else if(id==='cloudinary_api_key'){
+    const cloud=$('cm-key-cloudinary_cloud_name')?.value?.trim(),secret=$('cm-key-cloudinary_api_secret')?.value?.trim();
+    if(!cloud||!secret)throw new Error('Enter Cloudinary cloud name and secret first');
+    response=await fetch('https://api.cloudinary.com/v1_1/'+encodeURIComponent(cloud)+'/resources/image?max_results=1',{headers:{Authorization:'Basic '+btoa(key+':'+secret)}});
+   }else{status.textContent='No quota-safe test';return}
+   status.textContent=response.ok?'Connected':'Test failed · HTTP '+response.status;
+  }catch(e){status.textContent='Test failed: '+(e.message||'Network error')}
  }
  function mount(){
   if(!$('cmCreatorStudio')||!$('cmApiVault'))return;
