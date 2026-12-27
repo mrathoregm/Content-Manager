@@ -39,6 +39,35 @@ Deno.serve(async(req:Request)=>{
    const rows=await response.json().catch(()=>[]);if(!response.ok)return json({error:"Could not list video jobs."},500);
    return json({ok:true,jobs:Array.isArray(rows)?rows:[]});
   }
+
+  if(action==="repair"){
+   const id=String(body.job_id||""),stage=String(body.stage||""),feedback=String(body.feedback||"").trim();
+   const stages=["research","script","guardian","images","voice","video","render"];
+   if(!/^[0-9a-f-]{36}$/i.test(id)||!stages.includes(stage)||feedback.length<3||feedback.length>3000)return json({error:"Valid job, repair stage and 3–3000 character feedback are required."},400);
+   const parentResponse=await fetch(base+"/rest/v1/video_pipeline_jobs?id=eq."+encodeURIComponent(id)+"&owner_id=eq."+encodeURIComponent(ownerId)+"&select=id,brief,result,status&limit=1",{headers:{apikey:serviceKey,Authorization:"Bearer "+serviceKey},signal:AbortSignal.timeout(10000)});
+   const parents=await parentResponse.json().catch(()=>[]);const parent=Array.isArray(parents)?parents[0]:null;
+   if(!parent)return json({error:"Parent job was not found."},404);
+   if(!Array.isArray(parent.result?.artifact_manifest?.bundle)||!parent.result.artifact_manifest.bundle.length)return json({error:"This job has no saved intermediate assets yet. Targeted repair is available for jobs created after persistent storage is enabled."},409);
+   const brief={...(parent.brief||{}),_repair:{parent_job_id:id,stage,feedback}};
+   const create=await fetch(base+"/rest/v1/video_pipeline_jobs?select=id,status,created_at",{method:"POST",headers:{apikey:serviceKey,Authorization:"Bearer "+serviceKey,"Content-Type":"application/json",Prefer:"return=representation"},body:JSON.stringify({owner_id:ownerId,brief,status:"queued"}),signal:AbortSignal.timeout(12000)});
+   const created=await create.json().catch(()=>[]);if(!create.ok||!Array.isArray(created)||!created[0]?.id)return json({error:"Could not queue targeted repair."},500);
+   const job=created[0];
+   const feedbackInsert=await fetch(base+"/rest/v1/video_pipeline_feedback?select=id",{method:"POST",headers:{apikey:serviceKey,Authorization:"Bearer "+serviceKey,"Content-Type":"application/json",Prefer:"return=representation"},body:JSON.stringify({owner_id:ownerId,job_id:id,repair_job_id:job.id,stage,feedback,status:"queued"}),signal:AbortSignal.timeout(10000)});
+   if(!feedbackInsert.ok)return json({error:"Repair was queued, but feedback audit record could not be saved."},500);
+   return json({ok:true,job});
+  }
+  if(action==="preview"){
+   const id=String(body.job_id||"");if(!/^[0-9a-f-]{36}$/i.test(id))return json({error:"Valid job_id is required."},400);
+   const response=await fetch(base+"/rest/v1/video_pipeline_jobs?id=eq."+encodeURIComponent(id)+"&owner_id=eq."+encodeURIComponent(ownerId)+"&select=result&limit=1",{headers:{apikey:serviceKey,Authorization:"Bearer "+serviceKey},signal:AbortSignal.timeout(10000)});
+   const rows=await response.json().catch(()=>[]);const manifest=Array.isArray(rows)?rows[0]?.result?.artifact_manifest:null;
+   if(!Array.isArray(manifest?.preview)||!manifest.preview.length)return json({error:"A playable persistent preview is not available for this job."},404);
+   const urls=await Promise.all(manifest.preview.map(async(path:string)=>{
+    const signed=await fetch(base+"/storage/v1/object/sign/video-pipeline-assets/"+path,{method:"POST",headers:{apikey:serviceKey,Authorization:"Bearer "+serviceKey,"Content-Type":"application/json"},body:JSON.stringify({expiresIn:900}),signal:AbortSignal.timeout(12000)});
+    const data=await signed.json().catch(()=>({}));if(!signed.ok)throw new Error("Could not sign preview URL.");
+    const value=String(data.signedURL||data.signedUrl||"");return value.startsWith("http")?value:base+"/storage/v1"+(value.startsWith("/")?value:"/"+value);
+   }));
+   return json({ok:true,urls});
+  }
   if(action==="cancel"){
    const id=String(body.job_id||"");if(!/^[0-9a-f-]{36}$/i.test(id))return json({error:"Valid job_id is required."},400);
    const now=new Date().toISOString();
