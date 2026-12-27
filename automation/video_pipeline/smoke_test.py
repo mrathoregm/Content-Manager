@@ -30,6 +30,8 @@ def main():
             "issues": [], "revised_scenes": None
         })
         assert valid["verdict"] == "PASS"
+        assert pipeline.custom_narration_matches([{"voiceover_text": "Exact spoken words."}], {"custom_voiceover_text": "Exact spoken words."})
+        assert not pipeline.custom_narration_matches([{"voiceover_text": "Changed spoken words."}], {"custom_voiceover_text": "Exact spoken words."})
         try:
             pipeline.validate_guardian_report({"verdict": "MAYBE", "issues": []})
             raise AssertionError("Invalid Guardian verdict was accepted.")
