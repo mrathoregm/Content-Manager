@@ -173,7 +173,7 @@
   }
   async function refreshProviderConfigs(){
     const data=await providerRequest({action:'list'});
-    providerConfigs=Array.isArray(data)?data:[];
+    providerConfigs=Array.isArray(data)?data.filter(item=>['gemini','groq','openrouter'].includes(String(item.provider_id||'').toLowerCase())):[];
   }
   async function saveProvider(){
     if(savingProvider)return;
