@@ -134,6 +134,7 @@
     if(select)select.addEventListener('change',()=>setLanguage(select.value));
     setLanguage(saved);
     const observer=new MutationObserver(records=>records.forEach(record=>{
+      if(record.type==='characterData'){apply(record.target.parentElement);return;}
       record.addedNodes?.forEach(node=>{if(node.nodeType===Node.ELEMENT_NODE)apply(node);else if(node.nodeType===Node.TEXT_NODE)apply(node.parentElement);});
     }));
     observer.observe(document.body,{childList:true,subtree:true,characterData:true});
