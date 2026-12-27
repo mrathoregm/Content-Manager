@@ -2,7 +2,7 @@ name: Validate Video Pipeline
 
 on:
   push:
-    branches: [video-pipeline-foundation]
+    branches: [video-pipeline-foundation, stage7-smart-repair-foundation]
     paths:
       - "automation/video_pipeline/**"
       - "assets/js/pipeline-studio.js"

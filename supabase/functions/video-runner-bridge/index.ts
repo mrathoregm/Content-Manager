@@ -38,6 +38,27 @@ Deno.serve(async(req:Request)=>{
    if(Array.isArray(secretRows))for(const row of secretRows as Record<string,unknown>[]){const n=String(row.secret_name||""),v=String(row.secret_value||"");if(n&&v)pipeline[n]=v;}
    return json({ok:true,job:{id:job.id,brief:job.brief,attempts:job.attempts},credentials:{ai_providers:aiProviders,pipeline}});
   }
+
+  if(action==="artifact_upload_url"){
+   const id=String(body.job_id||""),kind=String(body.kind||""),part=Number(body.part||0);
+   if(!/^[0-9a-f-]{36}$/i.test(id)||!["bundle","preview"].includes(kind)||!Number.isInteger(part)||part<0||part>500)return json({error:"Invalid artifact request."},400);
+   const rows=await fetch(base+"/rest/v1/video_pipeline_jobs?id=eq."+encodeURIComponent(id)+"&select=owner_id&limit=1",{headers:{apikey:key,Authorization:"Bearer "+key},signal:AbortSignal.timeout(10000)}).then(r=>r.json());
+   const owner=Array.isArray(rows)?rows[0]?.owner_id:null;if(!owner)return json({error:"Job not found."},404);
+   const path=owner+"/"+id+"/"+kind+"."+String(part).padStart(4,"0");
+   const signed=await fetch(base+"/storage/v1/object/upload/sign/video-pipeline-assets/"+path,{method:"POST",headers:{apikey:key,Authorization:"Bearer "+key,"x-upsert":"true"},signal:AbortSignal.timeout(15000)});
+   const payload=await signed.json().catch(()=>({}));if(!signed.ok)throw new Error("Could not create private artifact upload URL.");
+   const raw=String(payload.url||payload.signedURL||"");let uploadUrl=raw.startsWith("http")?raw:base+"/storage/v1"+(raw.startsWith("/")?raw:"/"+raw);if(payload.token&&!uploadUrl.includes("token="))uploadUrl+=(uploadUrl.includes("?")?"&":"?")+"token="+encodeURIComponent(String(payload.token));
+   return json({ok:true,path,upload_url:uploadUrl,token:payload.token||null});
+  }
+  if(action==="artifact_download_urls"){
+   const id=String(body.job_id||"");if(!/^[0-9a-f-]{36}$/i.test(id))return json({error:"Invalid job_id."},400);
+   const rows=await fetch(base+"/rest/v1/video_pipeline_jobs?id=eq."+encodeURIComponent(id)+"&select=owner_id,result&limit=1",{headers:{apikey:key,Authorization:"Bearer "+key},signal:AbortSignal.timeout(10000)}).then(r=>r.json());
+   const row=Array.isArray(rows)?rows[0]:null;if(!row)return json({error:"Job not found."},404);
+   const manifest=row.result?.artifact_manifest;if(!manifest||!Array.isArray(manifest.bundle))return json({error:"Persistent artifacts are not available for this job."},404);
+   const sign=async(path:string)=>{const res=await fetch(base+"/storage/v1/object/sign/video-pipeline-assets/"+path,{method:"POST",headers:{apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify({expiresIn:900}),signal:AbortSignal.timeout(15000)});const d=await res.json().catch(()=>({}));if(!res.ok)throw new Error("Could not sign a private artifact URL.");const u=String(d.signedURL||d.signedUrl||"");return u.startsWith("http")?u:base+"/storage/v1"+(u.startsWith("/")?u:"/"+u);};
+   const [bundle,preview]=await Promise.all([Promise.all(manifest.bundle.map((p:string)=>sign(String(p)))),Promise.all((Array.isArray(manifest.preview)?manifest.preview:[]).map((p:string)=>sign(String(p))))]);
+   return json({ok:true,bundle,preview,manifest:{bundle_bytes:manifest.bundle_bytes||0,preview_bytes:manifest.preview_bytes||0}});
+  }
   if(action==="update"){
    const id=String(body.job_id||""),status=String(body.status||"");
    if(!/^[0-9a-f-]{36}$/i.test(id))return json({error:"Invalid job_id."},400);
@@ -46,6 +67,7 @@ Deno.serve(async(req:Request)=>{
    const preview=typeof body.preview_url==="string"?body.preview_url.slice(0,2000):null;
    const error=typeof body.error_message==="string"?body.error_message.slice(0,1800):null;
    const updated=await rpc(base,key,"update_video_pipeline_job",{p_id:id,p_status:status,p_result:result,p_preview_url:preview,p_error_message:error});
+   if(updated){await fetch(base+"/rest/v1/video_pipeline_feedback?repair_job_id=eq."+encodeURIComponent(id),{method:"PATCH",headers:{apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify({status:status==="failed"?"failed":"completed",updated_at:new Date().toISOString()}),signal:AbortSignal.timeout(10000)});}
    return json({ok:Boolean(updated)});
   }
   return json({error:"Unsupported runner action."},400);
