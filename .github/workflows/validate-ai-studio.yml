@@ -39,6 +39,14 @@ jobs:
           node --check assets/js/ai-connections.js
           node --check assets/js/pipeline-studio.js
           node --check assets/js/voiceover-studio.js
+          node - <<'NODE'
+          const fs = require('node:fs');
+          const vm = require('node:vm');
+          const html = fs.readFileSync('index.html', 'utf8');
+          const scripts = [...html.matchAll(/<script\\b(?![^>]*\\bsrc=)[^>]*>([\\s\\S]*?)<\\/script>/gi)];
+          if (!scripts.length) throw new Error('No inline application script was found.');
+          scripts.forEach((match, index) => new vm.Script(match[1], { filename: 'index.inline.' + index + '.js' }));
+          NODE
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
