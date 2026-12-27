@@ -18,6 +18,7 @@ on:
     paths:
       - "automation/video_pipeline/**"
       - "assets/js/pipeline-studio.js"
+      - "assets/js/voiceover-studio.js"
       - "index.html"
       - "supabase/functions/video-job-control/**"
       - "supabase/functions/video-runner-bridge/**"
