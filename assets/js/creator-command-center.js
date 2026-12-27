@@ -77,6 +77,7 @@
      ${state.active===4&&state.steps.every(x=>x.status==='done')&&!state.videoJobId?'<button class="btn" id="cmCreatePrivateVideo" type="button">Create private video ↗</button>':''}
      ${state.active===4&&state.videoJobId?'<button class="btn secondary" id="cmCheckPrivateVideo" type="button">Check private preview</button>':''}
     </div>
+    ${state.active===4&&state.steps.every(x=>x.status==='done')&&!state.videoJobId?'<div class="cm-review-note"><b>Free-tier generation permissions</b><label><input id="cmAllowCloudflare" type="checkbox"> I confirm Cloudflare Workers AI free allocation is available for scene images.</label><label><input id="cmAllowGemini" type="checkbox"> I confirm my Gemini project is on the no-billing free tier.</label></div>':''}
     ${state.videoJobId?'<div class="cm-review-note"><b>Private video job queued</b><span>Job ID: '+esc(state.videoJobId)+' · The server worker will generate scene images and voice tracks in parallel, then save the MP4 to private storage.</span></div>':''}
    </article>
    <div class="cm-shell-card" style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap"><span class="muted" style="font-size:10px">Progress · ${Math.round(state.steps.filter(x=>x.status==='done').length/5*100)}%</span><span class="cm-tag">${state.auto?'Auto-Pilot Active':'Manual Review'}</span></div>`;
@@ -173,14 +174,14 @@
    const inserted=await c.from('content_items').insert(payload).select('id').single();
    if(inserted.error)throw inserted.error;
    state.contentItemId=inserted.data.id;await persistState();
-   const brief={topic:title,custom_voiceover_text:spoken,content_item_id:inserted.data.id,language:'Hindi/Hinglish',duration_minutes:1,cta:'Like · Share · Follow',gemini_free_tier_confirmed:!!$('allowGeminiFree')?.checked,cloudflare_free_allocation_confirmed:!!$('allowCloudflareImages')?.checked,cloudinary_free_plan_confirmed:false,approval_required:true,publish_allowed:false};
+   const brief={topic:title,custom_voiceover_text:spoken,content_item_id:inserted.data.id,language:'Hindi/Hinglish',duration_minutes:1,cta:'Like · Share · Follow',gemini_free_tier_confirmed:!!$('cmAllowGemini')?.checked,cloudflare_free_allocation_confirmed:!!$('cmAllowCloudflare')?.checked,cloudinary_free_plan_confirmed:false,approval_required:true,publish_allowed:false};
    const job=await invoke('video-job-control',{action:'create',brief});
    state.videoJobId=job.job.id;await persistState();
    const notes={creator_studio_approved_at:new Date().toISOString(),video_job_id:job.job.id,video_job_status:'queued'};
    const saved=await c.from('content_items').update({compliance_notes:notes}).eq('id',inserted.data.id).eq('owner_id',u.id);
    if(saved.error)throw saved.error;
    notify('Private video job queued. Images and voice will be generated in parallel after the server Guardian gate. Nothing is published.');
-   renderStudio();
+   await window.cmRefresh?.();renderStudio();
   }catch(error){notify('Could not create private video: '+(error.message||String(error)));state.videoJobId=null;persistState().catch(()=>{});renderStudio()}
  }
  async function checkPrivateVideo(){
@@ -193,7 +194,7 @@
     if(c&&u){const {data:item}=await c.from('content_items').select('compliance_notes').eq('id',state.contentItemId).eq('owner_id',u.id).maybeSingle();const notes={...(item?.compliance_notes||{}),video_job_id:state.videoJobId,video_job_status:job.status};await c.from('content_items').update({compliance_notes:notes}).eq('id',state.contentItemId).eq('owner_id',u.id);}
    }
    notify(job.status==='awaiting_review'&&window.finalVideoServerReady?'Private server preview is ready. Review it in Review & Publish.':'Video job status: '+job.status.replaceAll('_',' ')+'.');
-   if(job.status==='awaiting_review'&&window.finalVideoServerReady&&typeof window.navigate==='function')window.navigate('approval');
+   if(job.status==='awaiting_review'&&window.finalVideoServerReady)document.querySelector('[data-page="review"]')?.click();
   }catch(error){notify('Could not check private preview: '+(error.message||String(error)))}
  }
  async function invoke(fn,body){const c=dbClient(),u=activeUser();if(!c||!u)throw new Error('Sign in first');const {data,error}=await c.functions.invoke(fn,{body});if(error)throw error;if(data?.error)throw new Error(data.error);return data}
