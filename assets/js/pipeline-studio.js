@@ -111,9 +111,21 @@
    social_handle:$('psHandle').value.trim().replace(/^@/,''),cta:'Like • Share • Subscribe / Follow',
    gemini_free_tier_confirmed:$('psGeminiFree').checked,cloudinary_free_plan_confirmed:$('psCloudinaryFree').checked,
    cloudflare_free_allocation_confirmed:$('psCloudflareFree').checked,approval_required:true,publish_allowed:false};
+  const bgmFile=$('psBgmFile')?.files?.[0]||null;
+  if(bgmFile&&!$('psBgmLicense').checked){statusBox('psJobStatus','BGM जोड़ने के लिए पहले usage-rights confirmation tick करें।','bad');return;}
+  if(bgmFile&&bgmFile.size>50*1024*1024){statusBox('psJobStatus','BGM file 50 MB से बड़ी है।','bad');return;}
   loading=true;$('psCreateJob').disabled=true;statusBox('psJobStatus','Creating your private video job…');
-  try{const data=await invoke(JOB_FN,{action:'create',brief});statusBox('psJobStatus','Job queued: '+data.job.id+'. Worker checks the queue every 15 minutes.','ok');await refreshJobs();}
-  catch(e){statusBox('psJobStatus','Could not create job: '+(e.message||String(e)),'bad');}
+  try{
+   if(bgmFile){
+    statusBox('psJobStatus','Uploading your licensed BGM to private storage…');
+    const signed=await invoke(JOB_FN,{action:'bgm_upload_url',file_name:bgmFile.name,content_type:bgmFile.type||'application/octet-stream'});
+    const upload=await fetch(signed.upload_url,{method:'PUT',headers:{'Content-Type':signed.content_type},body:bgmFile});
+    if(!upload.ok)throw new Error('Private BGM upload failed: HTTP '+upload.status);
+    brief.licensed_bgm_path=signed.path;brief.bgm_license_verified=true;
+   }
+   const data=await invoke(JOB_FN,{action:'create',brief});
+   statusBox('psJobStatus','Job queued: '+data.job.id+'. Worker checks the queue every 15 minutes.','ok');await refreshJobs();
+  }catch(e){statusBox('psJobStatus','Could not create job: '+(e.message||String(e)),'bad');}
   finally{loading=false;$('psCreateJob').disabled=false;}
  }
  async function refreshJobs(){
