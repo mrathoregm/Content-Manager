@@ -626,7 +626,8 @@ def save_pipeline_state(workdir:Path,scenes:list[dict[str,str]],research:dict[st
     state={"scenes":scenes,"research":research,"ai":ai,"guardian":guardian,"audio":audio_copy,"scene_assets":assets_copy}
     (workdir/"pipeline_state.json").write_text(json.dumps(state,ensure_ascii=False),encoding="utf-8")
 
-\ndef run_job(job:dict[str,Any],credentials:dict[str,Any],token:str)->None:
+
+def run_job(job:dict[str,Any],credentials:dict[str,Any],token:str)->None:
     job_id=str(job["id"]);brief=job.get("brief") if isinstance(job.get("brief"),dict) else {}
     providers=credentials.get("ai_providers",[]);secrets=credentials.get("pipeline",{})
     workdir=OUTPUT/job_id;workdir.mkdir(parents=True,exist_ok=True);log("Starting queued job "+job_id)
