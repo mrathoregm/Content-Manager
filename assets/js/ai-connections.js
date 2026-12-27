@@ -77,7 +77,7 @@
       <div id="cmConnections">
         <div class="connHero"><h2>AI Provider Connections</h2><p>Connect your free AI providers and manage model preferences securely.</p></div>
         <div class="connCard" id="cmProviderManagerCard">
-          <div class="connTop"><div><h3>Connect AI Providers</h3><div class="connMeta">Secure in-app setup · encrypted Supabase Vault storage</div></div><span class="connStatus ok">No test / no quota used</span></div>
+          <div class="connTop"><div><h3>Text Generation Providers</h3><div class="connMeta">Gemini · Groq · OpenRouter · Automatic fallback</div></div><span class="connStatus ok">No test / no quota used</span></div>
           <div class="connNote">API keys are encrypted in Supabase Vault. They are never stored in browser storage or exposed in the client. Saved keys are masked and cannot be viewed again.</div>
           <div class="connFormGrid">
             <label>AI Provider<select id="cmProviderSelect" class="connInput">
