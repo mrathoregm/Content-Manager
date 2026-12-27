@@ -48,7 +48,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: video-preview-\${{ github.run_id }}
+          name: video-preview-${{ github.run_id }}
           path: automation/video_pipeline/output/
           if-no-files-found: ignore
           retention-days: 7
