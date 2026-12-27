@@ -324,3 +324,12 @@ Before adding another feature, verify the live Creator Autopilot with a signed-i
 - Existing Trend Research currently uses a limited topic-specific Google News RSS sample before Gemini synthesis. This is not a general web crawler, complete search engine, social listening system, or direct social-platform analytics. More web/search integrations must be selected and tested separately.
 - The system prompt defines bounded self-correction and review policy; a fully autonomous code patching agent, automatic quality-driven revision loop, real media rendering, OAuth publishing, and analytics feedback loop are not yet implemented/verified.
 - No paid APIs enabled, no Vercel deployment, no production schema changes, no secrets changed.
+
+
+### General web search layer added to development branch (2026-12-27)
+- Added `supabase/functions/creator-ai/index.ts` to the development branch, sourced from the currently deployed `creator-ai` v20 Edge Function and extended with Tavily general web search.
+- Trend research now attempts Tavily Search in keyless mode (`X-Tavily-Access-Mode: keyless`) when no `TAVILY_API_KEY` secret exists; if a key is present it uses Bearer auth. It keeps the existing Google News RSS fallback, deduplicates URLs, and sends result titles, URLs, dates, snippets and source types to Gemini.
+- Tavily keyless mode is rate-limited and may be unavailable under load. Optional API key can be added later as server-side `TAVILY_API_KEY`; the user has not been asked to add it yet. Official Tavily documentation currently states keyless Search/Extract is available for free with rate limits, and a free account offers 1,000 monthly credits without a credit card.
+- AI Connections Hub now identifies Tavily as the next web-search step after Gemini. Its live research integration has not yet been end-to-end tested.
+- Validation workflow now checks both browser JS modules and runs `deno check --no-lock` against both Creator Brain and Creator AI Edge Function source files. Workflow run status is not yet confirmed.
+- This new Creator AI source is in the branch only; no production Edge Function deployment has occurred.
