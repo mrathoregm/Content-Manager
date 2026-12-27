@@ -350,11 +350,14 @@ function navigate(p,options={}){
  window.scrollTo({top:0,left:0,behavior:'instant'});
 }
 function goBack(){
- if(pageTrail.length){const previous=pageTrail.pop();navigate(previous,{fromBack:true,history:false});return}
- const fallback=pageFallback[currentPage];if(fallback){navigate(fallback,{fromBack:true});return}
+ const previous=pageTrail.pop();
+ if(previous){navigate(previous,{fromBack:true,history:false});return}
+ const fallback=pageFallback[currentPage];
+ if(fallback){navigate(fallback,{fromBack:true,history:false});return}
+ if(history.length>1){history.back();return}
  updateBackControl();
 }
-$('globalBack').addEventListener('click',goBack);
+$('globalBack').onclick=e=>{e.preventDefault();e.stopPropagation();goBack()};
 document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.page)));
 $('hamb').setAttribute('aria-expanded','false');$('hamb').onclick=()=>{const open=!$('side').classList.contains('open');$('side').classList.toggle('open',open);$('sideBackdrop').classList.toggle('open',open);document.body.classList.toggle('sidebar-open',open);$('hamb').setAttribute('aria-expanded',String(open));};
 $('sideBackdrop').addEventListener('click',closeSidebar);
@@ -525,7 +528,27 @@ function renderIdeas(){const box=$('ideaList'),term=($('ideaSearch')?.value||'')
 function renderDrafts(){const box=$('draftList');$('draftCount').textContent=drafts.length+' drafts';if(!drafts.length){box.innerHTML='<div class="empty"><strong>No drafts yet.</strong>Save your first script to keep it here.</div>';return}box.innerHTML=drafts.map(x=>'<div class="idea"><div class="ideaIcon">▤</div><div style="flex:1;min-width:0"><h4>'+esc(x.title)+'</h4><p>'+esc(x.language||'Hinglish')+' · '+esc((x.platforms||[]).join(' + '))+' · '+esc(x.status||'draft')+'</p><div class="ideaActions"><button class="miniBtn" data-draft-action="edit" data-id="'+esc(x.id)+'">Open draft</button><button class="miniBtn" data-draft-action="delete" data-id="'+esc(x.id)+'">Delete</button></div></div></div>').join('')}
 
 function renderApprovals(){const box=$('approvalList');if(!box)return;const pending=drafts.filter(x=>['draft','in_review'].includes(x.status));$('approvalCount').textContent=pending.length+' items';if(!pending.length){box.innerHTML='<div class="empty"><strong>No content waiting for approval.</strong>New AI-created drafts will appear here after review.</div>';return}box.innerHTML=pending.map(x=>'<div class="approvalrow"><div><h4>'+esc(x.title)+'</h4><p>'+esc((x.platforms||[]).join(' · '))+' · '+esc(x.status||'draft')+' · '+(x.quality_report?'Quality checked':'Quality review pending')+' · Rights: '+esc(x.compliance_notes?.copyright_review?.overall_status||'Review required')+'</p><details style="margin-top:8px"><summary style="cursor:pointer;color:#b9b1ff;font-size:10px">Caption, tags और script देखें</summary><p style="white-space:pre-wrap;max-width:760px">'+esc(x.caption||'Caption pending')+'</p><p style="white-space:pre-wrap;max-width:760px">'+esc(String(x.script||'').slice(0,1200))+'</p></details></div><div class="ideaActions"><button class="miniBtn" data-approval-action="open" data-id="'+esc(x.id)+'">Open in Video Studio</button><button class="miniBtn" data-approval-action="approve" data-id="'+esc(x.id)+'">Approve draft</button></div></div>').join('')}
-function renderSocialHub(){if(!$('socialComments'))return;const connected=socialConnections.filter(x=>x.connection_status==='connected');const status=p=>connected.some(x=>x.platform===p)?'Connected':'Not connected';$('socialYt').textContent=status('youtube');$('socialIg').textContent=status('instagram');$('socialFb').textContent=status('facebook');$('socialYtMetrics').textContent='Analytics: '+(connected.some(x=>x.platform==='youtube')?'Awaiting API sync':'Connect account first');$('socialIgMetrics').textContent='Analytics: '+(connected.some(x=>x.platform==='instagram')?'Awaiting API sync':'Connect account first');$('socialFbMetrics').textContent='Analytics: '+(connected.some(x=>x.platform==='facebook')?'Awaiting API sync':'Connect account first');$('socialCommentCount').textContent=socialComments.length+' comments';const box=$('socialComments');if(!socialComments.length){box.innerHTML='<div class="empty"><strong>No synced comments yet.</strong>Official platform comment permissions and sync are not connected.</div>';return}box.innerHTML=socialComments.map(x=>'<div class="approvalrow"><div><h4>'+esc(x.platform)+' · '+esc(x.author_label||'Viewer')+'</h4><p>'+esc(x.post_title||'Post')+' · '+esc(x.received_at?new Date(x.received_at).toLocaleString():'')+'</p><p style="margin-top:7px;color:#d5def3">'+esc(x.comment_text||'')+'</p></div><span class="tag">'+esc(x.status||'new')+'</span></div>').join('')}
+function renderSocialHub(){
+ if(!$('socialComments'))return;
+ const connected=socialConnections.filter(x=>x.connection_status==='connected');
+ const isConnected=p=>connected.some(x=>String(x.platform||'').toLowerCase()===p);
+ const status=p=>isConnected(p)?'Connected':'Not connected';
+ $('socialYt').textContent=status('youtube');$('socialIg').textContent=status('instagram');$('socialFb').textContent=status('facebook');
+ $('socialYtMetrics').textContent='Analytics: '+(isConnected('youtube')?'Awaiting API sync':'Connect account first');
+ $('socialIgMetrics').textContent='Analytics: '+(isConnected('instagram')?'Awaiting API sync':'Connect account first');
+ $('socialFbMetrics').textContent='Analytics: '+(isConnected('facebook')?'Awaiting API sync':'Connect account first');
+ const labels={youtube:'YouTube',instagram:'Instagram',facebook:'Facebook'};
+ const comments=socialComments.filter(x=>String(x.platform||'').toLowerCase()===socialPlatformFilter);
+ $('socialInboxTitle').textContent=(labels[socialPlatformFilter]||'YouTube')+' comments';
+ $('socialCommentCount').textContent=comments.length+' comments';
+ document.querySelectorAll('[data-social-filter]').forEach(button=>{const active=button.dataset.socialFilter===socialPlatformFilter;button.classList.toggle('active',active);button.setAttribute('aria-selected',String(active));});
+ document.querySelectorAll('[data-social-connect]').forEach(button=>{const ready=isConnected(button.dataset.socialConnect);button.disabled=ready;button.textContent=ready?'✓ Connected':'Connect '+labels[button.dataset.socialConnect];});
+ const box=$('socialComments');
+ if(!comments.length){box.innerHTML='<div class="empty"><strong>No '+labels[socialPlatformFilter]+' comments synced yet.</strong>Connect this channel and enable its official comment permissions to populate this inbox.</div>';return}
+ box.innerHTML=comments.map(x=>'<div class="approvalrow"><div><h4>'+esc(x.author_label||'Viewer')+'</h4><p>'+esc(x.post_title||'Post')+' · '+esc(x.received_at?new Date(x.received_at).toLocaleString():'')+'</p><p style="margin-top:7px;color:#d5def3">'+esc(x.comment_text||'')+'</p></div><span class="tag">'+esc(x.status||'new')+'</span></div>').join('');
+}
+document.querySelectorAll('[data-social-filter]').forEach(button=>button.addEventListener('click',()=>{socialPlatformFilter=button.dataset.socialFilter;renderSocialHub()}));
+document.querySelectorAll('[data-social-connect]').forEach(button=>button.addEventListener('click',()=>{const p=button.dataset.socialConnect;toast('Official '+p+' OAuth is not configured yet. No account has been connected. Secure Google/Meta app credentials and a callback flow are required first.');}));
 function renderRecent(){const rows=[...ideas.slice(0,3).map(x=>({title:'Idea saved: '+x.title,at:x.created_at})),...drafts.slice(0,2).map(x=>({title:'Draft updated: '+x.title,at:x.updated_at}))].sort((a,b)=>new Date(b.at)-new Date(a.at)).slice(0,4);$('recent').innerHTML=rows.length?rows.map(x=>'<div class="activityrow"><i class="mark"></i><div><b>'+esc(x.title)+'</b><small>'+new Date(x.at).toLocaleString()+'</small></div></div>').join(''):'<div class="activityrow"><i class="mark"></i><div><b>Your studio is ready for its first idea</b><small>Create an idea to start building your content pipeline.</small></div></div>'}
 function renderResearch(){const box=$('researchList');$('researchCount').textContent=research.length+' briefs';if(!research.length){box.innerHTML='<div class="empty"><strong>No research saved yet.</strong>Your research notes will appear here.</div>';return}box.innerHTML=research.map(x=>'<div class="idea"><div class="ideaIcon">↗</div><div style="flex:1;min-width:0"><h4>'+esc(x.topic)+'</h4><p>'+esc((x.summary||'').slice(0,220))+'</p><div class="ideaActions"><button class="miniBtn" data-research-action="delete" data-id="'+esc(x.id)+'">Delete brief</button></div></div></div>').join('')}
 
