@@ -153,3 +153,13 @@ Already supported by the secure in-app Vault manager:
 - Cloudinary cloud name + API key + API secret (optional; free-plan usage confirmation required).
 
 No social-platform keys are requested at this stage.
+
+
+### Additional Stage 6 work completed after PR #11
+
+- **PR #12 merged:** phrase-level SRT caption cues are now generated locally from measured scene narration duration; FFmpeg applies loudness normalization; final MP4 is checked with ffprobe for video/audio streams, vertical 1080×1920 dimensions and duration consistency. Offline smoke test covers caption splitting and final MP4 validation. Timing is estimated from word count, not a phoneme-level forced-alignment service.
+- **PR #13 merged:** owner can optionally upload their own MP3/WAV/M4A/AAC/OGG/WEBM background track (maximum 50 MiB). The UI requires an explicit rights confirmation. Upload goes directly to the private Supabase Storage bucket through a short-lived signed URL; the worker downloads it through the authenticated OIDC bridge and uses it only when the owner confirmation is true. Saved repair bundles retain the track.
+- BGM storage allow-list migration `20261227114924_allow_owner_bgm_upload` applied; bucket remains private, with a 50 MiB per-object limit.
+- Supabase Edge Functions `video-job-control` and `video-runner-bridge` are ACTIVE version 3.
+- GitHub Pages deployment run #82 succeeded.
+- No music file, AI generation, or external provider API test was run. The new BGM upload flow is code/infra deployed but awaits the owner's first real upload test.
