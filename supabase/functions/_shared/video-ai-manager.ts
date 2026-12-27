@@ -25,8 +25,8 @@ async function loadVaultProviders(ownerId: string): Promise<VaultProvider[]> {
 function parseModels(value: string | null, providerId: string): string[] {
   const defaults: Record<string, string[]> = {
     gemini: ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"],
-    groq: ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"],
-    openrouter: ["openrouter/free"]
+    groq: ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b", "llama-3.3-70b-versatile"],
+    openrouter: ["openrouter/free", "deepseek/deepseek-r1:free", "qwen/qwen-2.5-72b-instruct:free", "meta-llama/llama-3.3-70b-instruct:free", "nvidia/nemotron-3.5-super-vl:free", "google/gemma-4-26b-a4b-it:free"]
   };
   if (!value) return defaults[providerId] || [];
   try {
