@@ -1,4 +1,4 @@
-name: Validate Core Intelligence
+name: Validate Creator Brain and Web Research
 on:
   push:
     branches: [ai-studio-rebuild]
