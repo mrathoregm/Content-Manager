@@ -15,19 +15,15 @@
  const empty=()=>({topic:'',active:0,auto:false,steps:STEPS.map(()=>({status:'idle',output:'',edit:false,refine:'',approvedAt:null,updatedAt:null}))});
  let state=empty(),saving=false,running=false,providerRows=[],serviceRows=[];
  const SERVICE=[
-  ['huggingface_token','Hugging Face','Video'],
-  ['pollinations_api_key','Pollinations','Images'],
-  ['cloudflare_api_token','Cloudflare AI','Images'],
-  ['cloudflare_account_id','Cloudflare Account ID','Images'],
-  ['azure_speech_key','Azure Speech','Voice'],
-  ['azure_speech_region','Azure Region','Voice'],
-  ['tavily_api_key','Tavily Search','Research'],
-  ['serper_api_key','Serper Search','Research'],
-  ['pexels_api_key','Pexels','Stock'],
-  ['pixabay_api_key','Pixabay','Stock'],
-  ['cloudinary_cloud_name','Cloudinary Cloud','Storage'],
-  ['cloudinary_api_key','Cloudinary Key','Storage'],
-  ['cloudinary_api_secret','Cloudinary Secret','Storage']
+  {id:'huggingface',label:'Hugging Face',category:'Video',fields:[{id:'huggingface_token',label:'Access Token'}]},
+  {id:'pollinations',label:'Pollinations',category:'Images',fields:[{id:'pollinations_api_key',label:'API Key'}]},
+  {id:'cloudflare',label:'Cloudflare AI',category:'Images',fields:[{id:'cloudflare_account_id',label:'Account ID',type:'text'},{id:'cloudflare_api_token',label:'API Token'}]},
+  {id:'azure_speech',label:'Azure Speech',category:'Voice',fields:[{id:'azure_speech_key',label:'Speech Key'},{id:'azure_speech_region',label:'Region',type:'text'}]},
+  {id:'tavily',label:'Tavily Search',category:'Research',fields:[{id:'tavily_api_key',label:'API Key'}]},
+  {id:'serper',label:'Serper Search',category:'Research',fields:[{id:'serper_api_key',label:'API Key'}]},
+  {id:'pexels',label:'Pexels',category:'Stock',fields:[{id:'pexels_api_key',label:'API Key'}]},
+  {id:'pixabay',label:'Pixabay',category:'Stock',fields:[{id:'pixabay_api_key',label:'API Key'}]},
+  {id:'cloudinary',label:'Cloudinary',category:'Storage',fields:[{id:'cloudinary_cloud_name',label:'Cloud Name',type:'text'},{id:'cloudinary_api_key',label:'API Key'},{id:'cloudinary_api_secret',label:'API Secret'}]}
  ];
  const TEXT_PROVIDERS=[
   ['gemini','Google Gemini','gemini-3.8-flash'],
@@ -138,57 +134,70 @@
  }
  function renderVault(){
   const root=$('cmApiVault');if(!root)return;
-  const cards=[...TEXT_PROVIDERS.map(([id,label,model])=>({id,label,kind:'text',model})),...SERVICE.map(([id,label,category])=>({id,label,kind:'service',category}))];
-  root.innerHTML='<div class="cm-shell-card"><div class="cm-toolbar"><span class="cm-tag">Supabase Vault</span><span class="cm-tag">RLS Enabled</span><span class="cm-tag">No Local Storage</span><span class="cm-tag" title="Secrets stay encrypted in Supabase Vault. Only masked metadata is returned to this browser.">ⓘ</span></div></div><div class="cm-vault-grid">'+cards.map(item=>{
-   const saved=providerRows.find(x=>x.provider_id===item.id)||serviceRows.find(x=>(x.provider_id||x.secret_name)===item.id);
-   return '<div class="cm-vault-card" data-provider="'+esc(item.id)+'"><h3>'+esc(item.label)+'</h3><small>'+esc(item.category||'Text generation')+' · '+(saved?'Saved · '+esc(saved.masked_key||'••••••••'):'Not configured')+'</small><input type="password" autocomplete="new-password" id="cm-key-'+esc(item.id)+'" placeholder="'+(saved?.masked_key||'••••••••••••')+'"><div class="cm-vault-actions"><button class="miniBtn" data-show="'+esc(item.id)+'">Show</button><button class="miniBtn" data-test="'+esc(item.id)+'">Test Connection</button><button class="btn" data-save="'+esc(item.id)+'">Save to Cloud</button><button class="miniBtn" data-remove="'+esc(item.id)+'">Remove</button></div><div class="cm-vault-status" id="cm-vault-status-'+esc(item.id)+'"></div></div>';
-  }).join('')+'</div><div class="cm-shell-card" style="margin-top:12px"><h3 style="font-size:12px;margin:0 0 6px">Puter</h3><small class="muted">Puter uses its own sign-in flow, not a static API key.</small><div class="cm-vault-actions"><button class="miniBtn" id="cmPuterConnect">Connect Puter</button></div></div>';
+  const groups=[
+   ...TEXT_PROVIDERS.map(([id,label,model])=>({id,label,category:'Text',kind:'text',model,fields:[{id,label:'API Key'}]})),
+   ...SERVICE
+  ];
+  root.innerHTML='<div class="cm-shell-card"><div class="cm-toolbar"><span class="cm-tag">Supabase Vault</span><span class="cm-tag">RLS Enabled</span><span class="cm-tag">No Local Storage</span><span class="cm-tag" title="Secrets stay encrypted in Supabase Vault. Only masked metadata is returned to this browser.">ⓘ</span></div></div><div class="cm-vault-grid">'+groups.map(group=>{
+   const rows=group.fields.map(field=>providerRows.find(x=>x.provider_id===field.id)||serviceRows.find(x=>(x.provider_id||x.secret_name)===field.id)).filter(Boolean);
+   const saved=rows.length>0;
+   const fields=group.fields.map(field=>{
+    const row=providerRows.find(x=>x.provider_id===field.id)||serviceRows.find(x=>(x.provider_id||x.secret_name)===field.id);
+    const placeholder=field.type==='text'?'Enter '+field.label:(row?.masked_key||'••••••••••••');
+    return '<label class="cm-vault-field"><small>'+esc(field.label)+'</small><div class="cm-vault-inputrow"><input type="'+(field.type==='text'?'text':'password')+'" autocomplete="new-password" id="cm-key-'+esc(field.id)+'" placeholder="'+esc(placeholder)+'">'+(field.type==='text'?'':'<button class="miniBtn" data-show="'+esc(field.id)+'">Show</button>')+'</div></label>';
+   }).join('');
+   return '<div class="cm-vault-card" data-provider="'+esc(group.id)+'"><div class="cm-vault-title"><div><h3>'+esc(group.label)+'</h3><small>'+esc(group.category)+' · '+(saved?'Saved':'Not configured')+'</small></div><span class="cm-vault-dot '+(saved?'is-saved':'')+'"></span></div><div class="cm-vault-fields">'+fields+'</div><div class="cm-vault-actions"><button class="miniBtn" data-test="'+esc(group.id)+'">Test Connection</button><button class="btn" data-save="'+esc(group.id)+'">Save to Cloud</button><button class="miniBtn" data-remove="'+esc(group.id)+'">Remove</button></div><div class="cm-vault-status" id="cm-vault-status-'+esc(group.id)+'"></div></div>';
+  }).join('')+'</div><div class="cm-shell-card" style="margin-top:12px"><h3 style="font-size:12px;margin:0 0 6px">Puter</h3><small class="muted" title="Puter uses its own sign-in flow, not a static API key.">ⓘ Sign-in</small><div class="cm-vault-actions"><button class="miniBtn" id="cmPuterConnect">Connect Puter</button></div></div>';
   root.querySelectorAll('[data-show]').forEach(b=>b.onclick=()=>{const i=$('cm-key-'+b.dataset.show);i.type=i.type==='password'?'text':'password';b.textContent=i.type==='password'?'Show':'Hide'});
-  root.querySelectorAll('[data-save]').forEach(b=>b.onclick=()=>saveKey(b.dataset.save,b.closest('.cm-vault-card')));
+  root.querySelectorAll('[data-save]').forEach(b=>b.onclick=()=>saveKey(b.dataset.save));
   root.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>removeKey(b.dataset.remove));
-  root.querySelectorAll('[data-test]').forEach(b=>b.onclick=()=>testKey(b.dataset.test,b.closest('.cm-vault-card')));
+  root.querySelectorAll('[data-test]').forEach(b=>b.onclick=()=>testKey(b.dataset.test));
   $('cmPuterConnect').onclick=async()=>{try{if(!window.puter?.auth?.signIn)throw new Error('Puter sign-in is not available in this browser.');await window.puter.auth.signIn();notify('Puter sign-in completed')}catch(e){notify(e.message||'Puter sign-in failed')}};
  }
- async function saveKey(id,card){
-  const input=$('cm-key-'+id),value=input.value.trim(),status=$('cm-vault-status-'+id);if(!value){status.textContent='Enter a key first';return}
-  const isText=TEXT_PROVIDERS.some(x=>x[0]===id);
+ async function saveKey(id){
+  const status=$('cm-vault-status-'+id),textProvider=TEXT_PROVIDERS.find(x=>x[0]===id);
   try{
-   if(isText){const model=TEXT_PROVIDERS.find(x=>x[0]===id)?.[2];await invoke('manage-video-ai-keys',{action:'save',provider_id:id,api_key:value,model,priority:TEXT_PROVIDERS.findIndex(x=>x[0]===id)+1})}
-   else await invoke('manage-video-pipeline-secrets',{action:'save',secret_name:id,secret_value:value});
-   input.value='';status.textContent='Saved securely';await loadVault();
+   if(textProvider){
+    const value=$('cm-key-'+id).value.trim();if(!value){status.textContent='Enter a key first';return}
+    await invoke('manage-video-ai-keys',{action:'save',provider_id:id,api_key:value,model:textProvider[2],priority:TEXT_PROVIDERS.findIndex(x=>x[0]===id)+1});
+   }else{
+    const group=SERVICE.find(x=>x.id===id);if(!group)return;
+    let savedCount=0;
+    for(const field of group.fields){const value=$('cm-key-'+field.id)?.value?.trim();if(!value)continue;await invoke('manage-video-pipeline-secrets',{action:'save',secret_name:field.id,secret_value:value});savedCount++}
+    if(!savedCount){status.textContent='Enter a value first';return}
+   }
+   status.textContent='Saved securely';await loadVault();
   }catch(e){status.textContent='Save failed: '+(e.message||'Try again')}
  }
  async function removeKey(id){
   if(!confirm('Remove this saved credential from Supabase Vault?'))return;
-  const isText=TEXT_PROVIDERS.some(x=>x[0]===id),status=$('cm-vault-status-'+id);
+  const status=$('cm-vault-status-'+id),textProvider=TEXT_PROVIDERS.find(x=>x[0]===id);
   try{
-   if(isText)await invoke('manage-video-ai-keys',{action:'delete',provider_id:id});
-   else await invoke('manage-video-pipeline-secrets',{action:'delete',secret_name:id});
+   if(textProvider)await invoke('manage-video-ai-keys',{action:'delete',provider_id:id});
+   else{const group=SERVICE.find(x=>x.id===id);for(const field of group?.fields||[])await invoke('manage-video-pipeline-secrets',{action:'delete',secret_name:field.id})}
    status.textContent='Removed';await loadVault();
   }catch(e){status.textContent='Remove failed: '+(e.message||'Try again')}
  }
- async function testKey(id,card){
-  const status=$('cm-vault-status-'+id),input=$('cm-key-'+id),key=input?.value?.trim()||'';
-  const isText=TEXT_PROVIDERS.some(x=>x[0]===id);
-  if(isText){
-   if(key){status.textContent='Save key before testing';return}
+ async function testKey(id){
+  const status=$('cm-vault-status-'+id),textProvider=TEXT_PROVIDERS.find(x=>x[0]===id);
+  if(textProvider){
+   if($('cm-key-'+id)?.value?.trim()){status.textContent='Save key before testing';return}
    status.textContent='Testing · small token request…';
    const excluded=TEXT_PROVIDERS.map(x=>x[0]).filter(x=>x!==id);
    try{const out=await executeAI('quality_check','Return only the exact text CONNECTION_OK. This is a minimal connectivity check.',excluded);status.textContent=out?'Connected':'No response';}
    catch(e){status.textContent='Test failed: '+(e.message||'Connection error')}return;
   }
-  if(!key){status.textContent='Re-enter key to test';return}
-  if(id==='cloudflare_account_id'||id==='azure_speech_region'||id==='cloudinary_cloud_name'){status.textContent='Configuration field';return}
-  if((id==='tavily_api_key'||id==='serper_api_key')&&!confirm('This test may use one search credit. Continue?')){status.textContent='Test cancelled';return}
-  if(id==='pollinations_api_key'){status.textContent='No quota-safe test';return}
-  const body={
-   action:'test',secret_name:id,secret_value:key,
-   region:$('cm-key-azure_speech_region')?.value?.trim()||'',
-   account_id:$('cm-key-cloudflare_account_id')?.value?.trim()||'',
-   cloud_name:$('cm-key-cloudinary_cloud_name')?.value?.trim()||'',
-   api_key:id==='cloudinary_api_key'?key:($('cm-key-cloudinary_api_key')?.value?.trim()||''),
-   api_secret:id==='cloudinary_api_secret'?key:($('cm-key-cloudinary_api_secret')?.value?.trim()||'')
-  };
+  const group=SERVICE.find(x=>x.id===id);if(!group)return;
+  const values=Object.fromEntries(group.fields.map(field=>[field.id,$('cm-key-'+field.id)?.value?.trim()||'']));
+  if(id==='pollinations'){status.textContent='No quota-safe test';return}
+  if(id==='tavily'||id==='serper'){if(!confirm('This test may use one provider credit. Continue only if your free quota covers it.')){status.textContent='Test cancelled';return}}
+  let secretName='',secretValue='';
+  if(id==='cloudflare'){secretName='cloudflare_api_token';secretValue=values.cloudflare_api_token}
+  else if(id==='azure_speech'){secretName='azure_speech_key';secretValue=values.azure_speech_key}
+  else if(id==='cloudinary'){secretName=values.cloudinary_api_key?'cloudinary_api_key':'cloudinary_api_secret';secretValue=values[secretName]}
+  else{secretName=group.fields[0].id;secretValue=values[secretName]}
+  if(!secretValue){status.textContent='Re-enter key to test';return}
+  const body={action:'test',secret_name:secretName,secret_value:secretValue,region:values.azure_speech_region,account_id:values.cloudflare_account_id,cloud_name:values.cloudinary_cloud_name,api_key:values.cloudinary_api_key,api_secret:values.cloudinary_api_secret};
   try{
    status.textContent='Testing securely…';
    const result=await invoke('manage-video-pipeline-secrets',body);
