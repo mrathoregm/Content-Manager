@@ -5,6 +5,7 @@ Provider keys are never passed as workflow inputs or printed in logs.
 """
 from __future__ import annotations
 import base64, json, os, re, shutil, subprocess, sys, textwrap, time, zipfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote, urlparse
@@ -441,6 +442,16 @@ def generate_voiceovers(scenes:list[dict[str,str]],workdir:Path,language:str,sec
                     "characters":len(scene["voiceover_text"]),"rights_review_required":True}
     return audio
 
+def generate_media_parallel(scenes:list[dict[str,str]],workdir:Path,secrets:dict[str,str],brief:dict[str,Any])->tuple[dict[str,dict[str,str]],dict[str,dict[str,Any]]]:
+    """Generate image assets and voice tracks concurrently after the Guardian gate."""
+    generate_voice=not bool(brief.get("voiceover_asset_path"))
+    with ThreadPoolExecutor(max_workers=2 if generate_voice else 1) as pool:
+        image_future=pool.submit(generate_scene_images,scenes,workdir,secrets,brief)
+        voice_future=pool.submit(generate_voiceovers,scenes,workdir,str(brief.get("language") or "Hindi/Hinglish"),secrets) if generate_voice else None
+        images=image_future.result()
+        audio=voice_future.result() if voice_future else {}
+    return images,audio
+
 # STAGE 5: stock video is optional; no paid HF inference is called in free-only mode.
 def download_file(url:str,destination:Path,max_bytes:int=80_000_000)->bool:
     try:
@@ -768,8 +779,8 @@ def run_job(job:dict[str,Any],credentials:dict[str,Any],token:str)->None:
                     held={"job_id":job_id,"title":str(brief.get("title") or brief.get("topic") or "Video draft"),"scenes":scenes,"research":research,"ai":ai_meta,"guardian":guardian,"production_blocked":True,"next_step":"Guardian did not PASS. Review the report before media generation."}
                     bridge_call(token,{"action":"update","job_id":job_id,"status":"awaiting_review","result":held,"preview_url":""})
                     return
-                images=generate_scene_images(scenes,workdir,secrets,brief)
-                audio=generate_voiceovers(scenes,workdir,str(brief.get("language") or "Hindi/Hinglish"),secrets)
+                images,audio=generate_media_parallel(scenes,workdir,secrets,brief)
+                log("Image and audio generation completed in parallel for targeted repair")
                 assets=prepare_video_assets(scenes,images,secrets,workdir)
             elif stage=="images":
                 images=generate_scene_images(scenes,workdir,secrets,brief)
@@ -792,8 +803,8 @@ def run_job(job:dict[str,Any],credentials:dict[str,Any],token:str)->None:
                 held={"job_id":job_id,"title":str(brief.get("title") or brief.get("topic") or "Video draft"),"scenes":scenes,"research":research,"ai":ai_meta,"guardian":guardian,"artifact_manifest":manifest,"production_blocked":True,"rights_review":{"automatic_monetization_guarantee":False},"next_step":"Guardian did not PASS. Review the report and request a targeted script/Guardian repair."}
                 bridge_call(token,{"action":"update","job_id":job_id,"status":"awaiting_review","result":held,"preview_url":""})
                 return
-            images=generate_scene_images(scenes,workdir,secrets,brief);log("Stage 3 complete; image scenes: "+str(len(images)))
-            audio=generate_voiceovers(scenes,workdir,str(brief.get("language") or "Hindi/Hinglish"),secrets) if not brief.get("voiceover_asset_path") else {}
+            images,audio=generate_media_parallel(scenes,workdir,secrets,brief)
+            log("Stages 3–4 complete in parallel; image scenes: "+str(len(images))+"; voice tracks: "+str(len(audio)))
             assets=prepare_video_assets(scenes,images,secrets,workdir)
         custom_voice=prepare_owner_voiceover(brief,job_id,workdir,token)
         if custom_voice:audio={"full":custom_voice}

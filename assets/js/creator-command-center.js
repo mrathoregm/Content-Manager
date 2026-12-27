@@ -6,13 +6,13 @@
  const activeUser=()=>{try{return typeof user!=='undefined'?user:window.user||null}catch(_){return window.user||null}};
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const STEPS=[
-  {title:'Idea & Trend Search',short:'Trend Search',action:'trend_research',color:'#06B6D4',hint:'Topic, angle and sources'},
-  {title:'Script & Captions',short:'Script',action:'script',color:'#F43F5E',hint:'Hook, narration and tags'},
-  {title:'Video & Image Prompts',short:'Visuals',action:'production_pack',color:'#8B5CF6',hint:'Scene-by-scene prompts'},
-  {title:'Audio, Voice & Meme Cues',short:'Audio',action:'meme_audio_research',color:'#F59E0B',hint:'Voice, music and timing'},
-  {title:'Safety & Final Pack',short:'Final Pack',action:'quality_check',color:'#10B981',hint:'Copyright and final checks'}
+  {title:'Trend Search & Topic Discovery',short:'Trend Search',action:'trend_research',color:'#06B6D4',hint:'Current topics, sources and audience signals'},
+  {title:'Script · Edit & Preview',short:'Script',action:'script',color:'#F43F5E',hint:'Review, edit and approve before media work'},
+  {title:'Visuals & Photo Generation',short:'Visuals',action:'production_pack',color:'#8B5CF6',hint:'Storyboard, scene prompts and image direction'},
+  {title:'Audio & Voice Generation',short:'Audio',action:'meme_audio_research',color:'#F59E0B',hint:'Voice, music and sound cues · prepared alongside visuals'},
+  {title:'Safety Review & Final Pack',short:'Final Pack',action:'quality_check',color:'#10B981',hint:'Quality, rights, safety and final production checklist'}
  ];
- const empty=()=>({topic:'',active:0,auto:false,steps:STEPS.map(()=>({status:'idle',output:'',edit:false,refine:'',approvedAt:null,updatedAt:null}))});
+ const empty=()=>({topic:'',active:0,auto:false,contentItemId:null,videoJobId:null,steps:STEPS.map(()=>({status:'idle',output:'',edit:false,refine:'',approvedAt:null,updatedAt:null}))});
  let state=empty(),saving=false,running=false,providerRows=[],serviceRows=[];
  const SERVICE=[
   {id:'huggingface',label:'Hugging Face',category:'Video',fields:[{id:'huggingface_token',label:'Access Token'}]},
@@ -58,12 +58,12 @@
   const active=state.steps[state.active]||state.steps[0],meta=STEPS[state.active];
   root.innerHTML=`
    <div class="cm-shell-card">
-    <div class="cm-toolbar"><input id="cmPipelineTopic" placeholder="Enter your video idea or topic..." value="${esc(state.topic)}"><span class="cm-tag">${state.steps.filter(x=>x.status==='done').length}/5 Done</span></div>
+    <div class="cm-topic-panel"><div class="cm-topic-copy"><div class="eyebrow">OPTIONAL CREATOR INPUT</div><b>What would you like to create?</b><small>Leave this empty and AI will discover a relevant topic. Add your own idea whenever you want.</small></div><div class="cm-topic-field"><span aria-hidden="true">✦</span><input id="cmPipelineTopic" aria-label="Optional video idea or topic" placeholder="Optional — type your video idea or topic…" value="${esc(state.topic)}"></div><div class="cm-topic-meta"><span>Manual topic is optional</span><span class="cm-tag">${state.steps.filter(x=>x.status==='done').length}/5 Approved</span></div></div>
     <div class="cm-step-index" style="margin-top:14px">${STEPS.map((s,i)=>`<button type="button" data-step-index="${i}" class="${i===state.active?'active':''}" style="--step:${s.color}"><b>0${i+1} · ${s.short}</b><small>${statusLabel(state.steps[i])}</small></button>`).join('')}</div>
    </div>
    <article class="cm-step-card" style="--step:${meta.color}">
     <div class="cm-step-top"><div><div class="eyebrow">STEP 0${state.active+1} / 05</div><h2>${meta.title}</h2><div class="muted" style="font-size:10px;margin-top:5px">${meta.hint}</div></div><span class="cm-step-status">${statusLabel(active)}</span></div>
-    <details class="cm-step-output" open><summary>Generated Output</summary><pre>${esc(active.output||'No output yet. Run this step to generate its result.')}</pre></details>
+    <details class="cm-step-output" open><summary>${state.active===1?'Script Preview · review before approval':'Generated Output'}</summary><pre>${esc(active.output||'No output yet. Run this step to generate its result.')}</pre></details>${state.active===1?'<div class="cm-review-note"><b>Review gate</b><span>Edit the script above, preview the complete wording, then choose Approve & Next. Visuals and audio will not start before this approval.</span></div>':''}${state.active===4?'<div class="cm-review-note"><b>What is the Final Pack?</b><span>A production handoff: approved script, visual plan, audio cues, quality findings, rights checks and the remaining steps before a private video preview. It does not publish anything.</span></div>':''}
     <div class="cm-step-actions">
      <div class="cm-control"><div class="cm-control-head"><span>✎ Manual Edit</span><button class="miniBtn" id="cmToggleEdit">${active.edit?'Close':'Edit'}</button></div>${active.edit?`<textarea id="cmManualText">${esc(active.output)}</textarea><button class="btn secondary" id="cmSaveEdit">Save</button>`:''}</div>
      <div class="cm-control"><div class="cm-control-head"><span>✦ AI Refine</span><span class="cm-tag">This step only</span></div><input id="cmRefineInput" placeholder="Tell AI what to change in this step..." value="${esc(active.refine||'')}"><button class="btn secondary" id="cmRefine">Update Step</button></div>
@@ -74,7 +74,11 @@
      <button class="miniBtn cm-step-nav" id="cmNextStep" ${state.active===4?'disabled':''}>Next →</button>
      <button class="btn secondary" id="cmAutoPilot" ${running&&!state.auto?'disabled':''}>⚡ Auto-Pilot Mode ${state.auto?'ON':'OFF'}</button>
      <button class="miniBtn" id="cmRunStep" ${running?'disabled':''}>Regenerate</button>
+     ${state.active===4&&state.steps.every(x=>x.status==='done')&&!state.videoJobId?'<button class="btn" id="cmCreatePrivateVideo" type="button">Create private video ↗</button>':''}
+     ${state.active===4&&state.videoJobId?'<button class="btn secondary" id="cmCheckPrivateVideo" type="button">Check private preview</button>':''}
     </div>
+    ${state.active===4&&state.steps.every(x=>x.status==='done')&&!state.videoJobId?'<div class="cm-review-note"><b>Free-tier generation permissions</b><label><input id="cmAllowCloudflare" type="checkbox"> I confirm Cloudflare Workers AI free allocation is available for scene images.</label><label><input id="cmAllowGemini" type="checkbox"> I confirm my Gemini project is on the no-billing free tier.</label></div>':''}
+    ${state.videoJobId?'<div class="cm-review-note"><b>Private video job queued</b><span>Job ID: '+esc(state.videoJobId)+' · The server worker will generate scene images and voice tracks in parallel, then save the MP4 to private storage.</span></div>':''}
    </article>
    <div class="cm-shell-card" style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap"><span class="muted" style="font-size:10px">Progress · ${Math.round(state.steps.filter(x=>x.status==='done').length/5*100)}%</span><span class="cm-tag">${state.auto?'Auto-Pilot Active':'Manual Review'}</span></div>`;
   if($('cmAutoRunAll'))$('cmAutoRunAll').disabled=running;
@@ -97,6 +101,8 @@
   $('cmRunStep').onclick=()=>runStep(state.active,'');
   $('cmApproveNext').onclick=async()=>{if(!active.output.trim()||!['review','done'].includes(active.status)){notify('Regenerate this step first');return}active.status='done';active.approvedAt=new Date().toISOString();if(state.active<4)state.active++;await persistState();renderStudio();};
   $('cmAutoPilot').onclick=()=>toggleAutoPilot(state.active);
+  $('cmCreatePrivateVideo')?.addEventListener('click',createPrivateVideo);
+  $('cmCheckPrivateVideo')?.addEventListener('click',checkPrivateVideo);
  }
  async function executeAI(action,prompt){
   const fn=window.cmRunCreatorAI||window.runCreatorAI;
@@ -107,24 +113,38 @@
  }
  async function runStep(index,refine=''){
   if(running)return;const step=state.steps[index],meta=STEPS[index];
-  if(!state.topic.trim()){notify('Enter a topic first');return}
+  const topicBrief=state.topic.trim()||'No manual topic was supplied. Discover a current, relevant topic for a Hindi/Hinglish creator and Indian audience; choose a focused original angle and clearly identify the sources used.';
   if(index>0&&state.steps.slice(0,index).some(previous=>previous.status!=='done')){notify('Approve previous steps first');return}
   running=true;step.status='running';renderStudio();
   try{
-   const context='CREATOR TOPIC: '+state.topic+'\nCURRENT STEP: '+meta.title+'\n'+(refine?'USER REFINEMENT: '+refine+'\n':'')+'Use prior approved outputs only as context; do not regenerate earlier steps.\nPRIOR APPROVED OUTPUTS:\n'+state.steps.slice(0,index).map((s,i)=>'STEP '+(i+1)+': '+String(s.output||'').slice(0,5000)).join('\n\n');
-   if(index===3){
+   const context='CREATOR TOPIC: '+topicBrief+'\nCURRENT STEP: '+meta.title+'\n'+(refine?'USER REFINEMENT: '+refine+'\n':'')+'Use prior approved outputs only as context; do not regenerate earlier steps.\nPRIOR APPROVED OUTPUTS:\n'+state.steps.slice(0,index).map((s,i)=>'STEP '+(i+1)+': '+String(s.output||'').slice(0,5000)).join('\n\n');
+   if(index===2){
+    const audioStep=state.steps[3];
+    audioStep.status='running';renderStudio();
+    const [visuals,audio]=await Promise.all([
+     executeAI('production_pack',context+'\nFOCUS ONLY ON VISUALS: create a scene-by-scene storyboard, original image-generation prompts, visual references, shot types, transitions and safe asset direction. Do not rewrite the approved spoken script.'),
+     executeAI('meme_audio_research',context+'\nFOCUS ONLY ON AUDIO: prepare voice direction, music mood, sound effects, meme cues, timing and rights/source notes. Do not rewrite the approved spoken script.')
+    ]);
+    step.output='VISUAL STORYBOARD & IMAGE PROMPTS\n'+visuals;
+    audioStep.output='VOICE, MUSIC & SOUND PLAN\n'+audio;
+    const stageStatus=state.auto?'done':'review';
+    audioStep.status=stageStatus;audioStep.approvedAt=state.auto?new Date().toISOString():null;audioStep.updatedAt=new Date().toISOString();
+    markDownstreamStale(3);
+   }else if(index===3){
     const voice=await executeAI('production_pack',context+'\nFOCUS ONLY ON THIS STEP: extract voiceover delivery text from the approved script, music and sound cues, timing, ducking, and edit-ready audio notes. Do not rewrite the script or regenerate visual prompts.');
     const memes=await executeAI('meme_audio_research',context+'\nFOCUS ONLY ON AUDIO AND MEME CUES: provide current meme/sound suggestions, exact insertion timestamps, rights status, and source links where available.');
     step.output='VOICE & AUDIO\n'+voice+'\n\nMEME CUES\n'+memes;
    }else if(index===4){
-    const quality=await executeAI('quality_check',context+'\nReview the current complete content pack for factual, platform and safety issues. Return a clear verdict and fixes.');
-    const rights=await executeAI('copyright_review',context+'\nCheck copyright and reuse risk for the current content pack. Do not invent licenses or claim verification without evidence.');
+    const [quality,rights]=await Promise.all([
+     executeAI('quality_check',context+'\nReview the complete content pack for factual, platform and safety issues. Return a clear verdict and fixes.'),
+     executeAI('copyright_review',context+'\nCheck copyright and reuse risk for the complete content pack. Do not invent licenses or claim verification without evidence.')
+    ]);
     const finalPack=state.steps.slice(0,4).map((item,i)=>'STEP 0'+(i+1)+' · '+STEPS[i].title+'\n'+(item.output||'Missing output')).join('\n\n');
     step.output='FINAL ASSEMBLY PACK\n'+finalPack+'\n\nQUALITY REVIEW\n'+quality+'\n\nCOPYRIGHT REVIEW\n'+rights;
    }else step.output=await executeAI(meta.action,context);
-   step.status=state.auto?'done':'review';step.approvedAt=state.auto?new Date().toISOString():null;step.updatedAt=new Date().toISOString();step.refine='';markDownstreamStale(index);
+   const requiresHumanScriptApproval=index===1;step.status=state.auto&&!requiresHumanScriptApproval?'done':'review';step.approvedAt=state.auto&&!requiresHumanScriptApproval?new Date().toISOString():null;step.updatedAt=new Date().toISOString();step.refine='';markDownstreamStale(index===2?3:index);
    await persistState();
-  }catch(error){step.status='error';await persistState().catch(()=>{});notify(error.message||'Step failed');}
+  }catch(error){step.status='error';if(index===2)state.steps[3].status='error';await persistState().catch(()=>{});notify(error.message||'Step failed');}
   finally{running=false;renderStudio()}
  }
  async function toggleAutoPilot(start){
@@ -135,10 +155,49 @@
    if(state.steps[i].status==='done')continue;
    state.active=i;renderStudio();await runStep(i,'');
    if(state.steps[i].status==='error'){state.auto=false;break}
+   if(i===1&&state.steps[1].status==='review'){state.auto=false;notify('Your script is ready. Review, edit and approve it before visuals or audio generation.');break}
   }
   state.auto=false;await persistState();renderStudio();
  }
- async function runAll(){if(running)return;if(!state.topic.trim()){notify('Enter a topic first');return}state.auto=true;renderStudio();for(let i=0;i<5&&state.auto;i++){if(state.steps[i].status==='done')continue;state.active=i;renderStudio();await runStep(i,'');if(state.steps[i].status==='error'){state.auto=false;break}}state.auto=false;await persistState();renderStudio()}
+ async function runAll(){if(running)return;state.auto=true;renderStudio();for(let i=0;i<5&&state.auto;i++){if(state.steps[i].status==='done')continue;state.active=i;renderStudio();await runStep(i,'');if(state.steps[i].status==='error'){state.auto=false;break}if(i===1&&state.steps[1].status==='review'){state.auto=false;notify('Script ready for your review. Approve it before the Visuals and Audio agents start.');break}}state.auto=false;await persistState();renderStudio()}
+ async function createPrivateVideo(){
+  if(running)return;
+  let queuedJobId='';
+  const c=dbClient(),u=activeUser();if(!c||!u){notify('Sign in first.');return}
+  if(!state.steps.every(x=>x.status==='done')){notify('Approve all five workflow stages first.');return}
+  const raw=state.steps[1].output||'';
+  const parsed=typeof window.parseAIScript==='function'?window.parseAIScript(raw,state.topic):{title:state.topic,script:raw};
+  const spoken=String(parsed?.script||raw).trim();
+  if(!spoken){notify('The approved script is empty. Reopen the Script step and review it.');return}
+  const title=String(parsed?.title||state.topic||'AI-selected video').trim();
+  const payload={owner_id:u.id,title,script:spoken,caption:String(parsed?.caption||''),platforms:['youtube','instagram','facebook'],language:'Hindi/Hinglish',status:'in_review',production_pack:[state.steps[2].output,state.steps[3].output,state.steps[4].output].join('\\n\\n'),quality_report:state.steps[4].output,compliance_notes:{creator_studio_approved_at:new Date().toISOString()}};
+  try{
+   const inserted=await c.from('content_items').insert(payload).select('id').single();
+   if(inserted.error)throw inserted.error;
+   state.contentItemId=inserted.data.id;await persistState();
+   const brief={topic:title,custom_voiceover_text:spoken,content_item_id:inserted.data.id,language:'Hindi/Hinglish',duration_minutes:1,cta:'Like · Share · Follow',gemini_free_tier_confirmed:!!$('cmAllowGemini')?.checked,cloudflare_free_allocation_confirmed:!!$('cmAllowCloudflare')?.checked,cloudinary_free_plan_confirmed:false,approval_required:true,publish_allowed:false};
+   const job=await invoke('video-job-control',{action:'create',brief});
+   queuedJobId=job.job.id;state.videoJobId=queuedJobId;await persistState();
+   const notes={creator_studio_approved_at:new Date().toISOString(),video_job_id:queuedJobId,video_job_status:'queued'};
+   const saved=await c.from('content_items').update({compliance_notes:notes}).eq('id',inserted.data.id).eq('owner_id',u.id);
+   if(saved.error)throw saved.error;
+   notify('Private video job queued. Images and voice will be generated in parallel after the server Guardian gate. Nothing is published.');
+   await window.cmRefresh?.();renderStudio();
+  }catch(error){if(queuedJobId){state.videoJobId=queuedJobId;notify('Job '+queuedJobId+' was queued, but its draft link needs repair: '+(error.message||String(error)));}else notify('Could not create private video: '+(error.message||String(error)));persistState().catch(()=>{});renderStudio()}
+ }
+ async function checkPrivateVideo(){
+  if(!state.videoJobId){notify('No private video job has been created yet.');return}
+  try{
+   const job=await window.ContentManagerPipelineStudio?.viewJob?.(state.videoJobId);
+   if(!job)throw new Error('The server video job could not be read.');
+   if(state.contentItemId){
+    const c=dbClient(),u=activeUser();
+    if(c&&u){const {data:item}=await c.from('content_items').select('compliance_notes').eq('id',state.contentItemId).eq('owner_id',u.id).maybeSingle();const notes={...(item?.compliance_notes||{}),video_job_id:state.videoJobId,video_job_status:job.status};await c.from('content_items').update({compliance_notes:notes}).eq('id',state.contentItemId).eq('owner_id',u.id);}
+   }
+   notify(job.status==='awaiting_review'&&window.finalVideoServerReady?'Private server preview is ready. Review it in Review & Publish.':'Video job status: '+job.status.replaceAll('_',' ')+'.');
+   if(job.status==='awaiting_review'&&window.finalVideoServerReady)document.querySelector('[data-page="review"]')?.click();
+  }catch(error){notify('Could not check private preview: '+(error.message||String(error)))}
+ }
  async function invoke(fn,body){const c=dbClient(),u=activeUser();if(!c||!u)throw new Error('Sign in first');const {data,error}=await c.functions.invoke(fn,{body});if(error)throw error;if(data?.error)throw new Error(data.error);return data}
  async function loadVault(){
   serviceRows=[];
@@ -159,6 +218,7 @@
    ...TEXT_PROVIDERS.map(([id,label,model])=>({id,label,category:'Text',kind:'text',model,fields:[{id,label:'API Key'}]})),
    ...SERVICE
   ];
+  const puterSignedIn=!!window.puter?.auth?.isSignedIn?.();
   root.innerHTML='<div class="cm-shell-card"><div class="cm-toolbar"><span class="cm-tag">Supabase Vault</span><span class="cm-tag">RLS Enabled</span><span class="cm-tag">No Local Storage</span><span class="cm-tag" title="Secrets stay encrypted in Supabase Vault. Only masked metadata is returned to this browser.">ⓘ</span></div></div><div class="cm-vault-grid">'+groups.map(group=>{
    const rows=group.fields.map(field=>providerRows.find(x=>x.provider_id===field.id)||serviceRows.find(x=>(x.provider_id||x.secret_name)===field.id)).filter(Boolean);
    const saved=rows.length>0;
@@ -168,12 +228,12 @@
     return '<label class="cm-vault-field"><small>'+esc(field.label)+'</small><div class="cm-vault-inputrow"><input type="'+(field.type==='text'?'text':'password')+'" autocomplete="new-password" id="cm-key-'+esc(field.id)+'" placeholder="'+esc(placeholder)+'">'+(field.type==='text'?'':'<button class="miniBtn" data-show="'+esc(field.id)+'">Show</button>')+'</div></label>';
    }).join('');
    return '<div class="cm-vault-card" data-provider="'+esc(group.id)+'"><div class="cm-vault-title"><div><h3>'+esc(group.label)+'</h3><small>'+esc(group.category)+' · '+(saved?'Saved':'Not configured')+'</small></div><span class="cm-vault-dot '+(saved?'is-saved':'')+'"></span></div><div class="cm-vault-fields">'+fields+'</div><div class="cm-vault-actions"><button class="miniBtn" data-test="'+esc(group.id)+'">Test Connection</button><button class="btn" data-save="'+esc(group.id)+'">Save to Cloud</button><button class="miniBtn" data-remove="'+esc(group.id)+'">Remove</button></div><div class="cm-vault-status" id="cm-vault-status-'+esc(group.id)+'"></div></div>';
-  }).join('')+'</div><div class="cm-shell-card" style="margin-top:12px"><h3 style="font-size:12px;margin:0 0 6px">Puter</h3><small class="muted" title="Puter uses its own sign-in flow, not a static API key.">ⓘ Sign-in</small><div class="cm-vault-actions"><button class="miniBtn" id="cmPuterConnect">Connect Puter</button></div></div>';
+  }).join('')+'</div><div class="cm-shell-card" style="margin-top:12px"><h3 style="font-size:12px;margin:0 0 6px">Puter</h3><small class="muted" title="Puter uses its own sign-in flow, not a static API key.">ⓘ Sign-in</small><div class="cm-vault-actions"><span class="cm-tag" id="cmPuterState">'+(puterSignedIn?'✓ Connected':'Not connected')+'</span><button class="miniBtn" id="cmPuterConnect" '+(puterSignedIn?'hidden':'')+'>Connect Puter</button></div></div>';
   root.querySelectorAll('[data-show]').forEach(b=>b.onclick=()=>{const i=$('cm-key-'+b.dataset.show);i.type=i.type==='password'?'text':'password';b.textContent=i.type==='password'?'Show':'Hide'});
   root.querySelectorAll('[data-save]').forEach(b=>b.onclick=()=>saveKey(b.dataset.save));
   root.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>removeKey(b.dataset.remove));
   root.querySelectorAll('[data-test]').forEach(b=>b.onclick=()=>testKey(b.dataset.test));
-  $('cmPuterConnect').onclick=async()=>{try{if(!window.puter?.auth?.signIn)throw new Error('Puter sign-in is not available in this browser.');await window.puter.auth.signIn();notify('Puter sign-in completed')}catch(e){notify(e.message||'Puter sign-in failed')}};
+  $('cmPuterConnect').onclick=async()=>{try{if(!window.puter?.auth?.signIn)throw new Error('Puter sign-in is not available in this browser.');await window.puter.auth.signIn();notify('Puter sign-in completed');renderVault()}catch(e){notify(e.message||'Puter sign-in failed')}};
  }
  async function saveKey(id){
   const status=$('cm-vault-status-'+id),textProvider=TEXT_PROVIDERS.find(x=>x[0]===id);
