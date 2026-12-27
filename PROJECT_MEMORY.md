@@ -287,3 +287,40 @@ Before adding another feature, verify the live Creator Autopilot with a signed-i
 - **Not yet verified:** signed-in browser call from the new Overview panel, Gemini planner response quality, Groq fallback (requires `GROQ_API_KEY` secret), memory persistence in a real user session, complete sequential workflow, mobile layout, or any MP4 render. Do not call this production-ready until these tests pass.
 - Next checkpoint: create a safe preview path for `ai-studio-rebuild` (without changing the live main Pages deployment), then ask the user to test the new panel on the 8 GB ASUS Chromebook C523 and Samsung Galaxy S23 Plus. After that, improve Gemini/agent orchestration and implement provider connections one at a time.
 - Device correction from user: ASUS Chromebook C523 has **8 GB RAM**, and the user also uses a **Samsung Galaxy S23 Plus**. Test both; do not assume the Chromebook has 4 GB RAM.
+
+
+## 14. Creator Brain — seed-to-fruit operating system (2026-12-27)
+
+### User's expanded requirement
+- Creator Brain should behave like a human creative producer and autonomously manage the complete content lifecycle ("बीज से फल तक"): understand brief, research current web evidence, understand audience, choose original concepts, create truthful title/thumbnail packaging, hook/story/script, production plan, quality review, correction, private draft saving, approved publishing, and post-publication learning.
+- It should understand specialist-agent roles and delegate work to them with previous outputs and clear task contracts.
+- It should detect mistakes, make bounded corrections, and learn stable creator preferences.
+- It should try to maximize the practical potential for discovery/sharing while never guaranteeing virality or inventing metrics.
+- User wants to be asked one thing at a time only when a decision or missing credential is necessary; they will provide updates.
+- User allows the assistant to ask what should/shouldn't be done.
+
+### Changes committed on development branch only
+- Branch: `ai-studio-rebuild`; production `main` and GitHub Pages were not changed.
+- Added `CREATOR_BRAIN_PLAYBOOK.md`: operating doctrine, seed-to-fruit lifecycle, heuristic viral-potential rubric, platform-aware principles, agent contracts, delegation format, self-correction contract, autonomy boundaries and current integration caveats.
+- Updated `supabase/functions/creator-brain/index.ts`: expanded system prompt with Producer/Chief Creator Officer role, end-to-end video workflow, specialist agent contracts, bounded self-correction, honest web research rules, platform principles, viral-potential rubric and approval boundaries.
+- Updated `assets/js/core-intelligence.js`: clearer Creator Producer UI introduction, validates returned action names against an allowlist, persists model-suggested stable memory updates, adds a full seed-to-fruit quick prompt, and explains specialist-agent roles/approval boundaries in the UI.
+- Updated `index.html`: bumped Core Intelligence asset cache version to v5 and AI Connections asset version to v2.
+- Updated `.github/workflows/validate-core-intelligence.yml`: syntax checks now include both Core Intelligence and AI Connections browser scripts; paths include the playbook.
+- AI Connections Hub work from the previous stage remains in this development branch.
+- Recent relevant commits include:
+  - `cec43262b57396125d171c1811fd5fbe97c5e2f1` — playbook
+  - `80211167dedf403e2f8fcddef875cc21221a9697` — Creator Brain prompt doctrine
+  - `2830be2ad3078f56b5a468a11664f49b05bcd2cb` — action allowlist and memory updates
+  - `d893185119d93af5c830067f53ee10de7e28f166` — UI delegation explanation
+  - `9b0f97781acb1472098c0917931e750f5da43f30` — cache version bump
+  - `37356688931e051632d0b749e102c4b39ae5d4a8` — validation workflow paths
+
+### Verified vs not yet verified
+- The new playbook and source changes are committed to `ai-studio-rebuild`.
+- The deployed Supabase `creator-brain` Edge Function has NOT been updated in production; its new code exists in the branch only.
+- The website frontend has NOT been merged to `main` or deployed to GitHub Pages.
+- No signed-in browser end-to-end test has been run for the new planner prompt, memory updates, delegated execution, or AI Connections.
+- The Creator Brain can currently orchestrate existing actions through the configured `creator-ai` Edge Function. Specialist names are role instructions, not separate AI models/providers unless separately connected and verified.
+- Existing Trend Research currently uses a limited topic-specific Google News RSS sample before Gemini synthesis. This is not a general web crawler, complete search engine, social listening system, or direct social-platform analytics. More web/search integrations must be selected and tested separately.
+- The system prompt defines bounded self-correction and review policy; a fully autonomous code patching agent, automatic quality-driven revision loop, real media rendering, OAuth publishing, and analytics feedback loop are not yet implemented/verified.
+- No paid APIs enabled, no Vercel deployment, no production schema changes, no secrets changed.
