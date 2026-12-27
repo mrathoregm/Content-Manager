@@ -40,7 +40,7 @@
   const {data,error}=await c.from('creator_settings').select('preferences').eq('owner_id',u.id).maybeSingle();
   if(error)throw error;
   const saved=data?.preferences?.studio_pipeline;
-  if(saved&&Array.isArray(saved.steps))state={...empty(),...saved,steps:STEPS.map((_,i)=>({...empty().steps[i],...(saved.steps[i]||{})}))};
+  if(saved&&Array.isArray(saved.steps)){state={...empty(),...saved,auto:false,steps:STEPS.map((_,i)=>({...empty().steps[i],...(saved.steps[i]||{})}))};state.steps.forEach(step=>{if(step.status==='running')step.status='idle'});}
  }
  async function persistState(){
   const c=dbClient(),u=activeUser();if(!c||!u)throw new Error('Sign in first.');
@@ -67,12 +67,13 @@
      <div class="cm-control"><div class="cm-control-head"><span>✦ AI Refine</span><span class="cm-tag">This step only</span></div><input id="cmRefineInput" placeholder="Tell AI what to change in this step..." value="${esc(active.refine||'')}"><button class="btn secondary" id="cmRefine">Update Step</button></div>
     </div>
     <div class="cm-step-footer">
-     <button class="btn" id="cmApproveNext">Approve & Next →</button>
-     <button class="btn secondary" id="cmAutoPilot">⚡ Auto-Pilot Mode ${state.auto?'ON':'OFF'}</button>
-     <button class="miniBtn" id="cmRunStep">Regenerate</button>
+     <button class="btn" id="cmApproveNext" ${running?'disabled':''}>Approve & Next →</button>
+     <button class="btn secondary" id="cmAutoPilot" ${running?'disabled':''}>⚡ Auto-Pilot Mode ${state.auto?'ON':'OFF'}</button>
+     <button class="miniBtn" id="cmRunStep" ${running?'disabled':''}>Regenerate</button>
     </div>
    </article>
    <div class="cm-shell-card" style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap"><span class="muted" style="font-size:10px">Progress · ${Math.round(state.steps.filter(x=>x.status==='done').length/5*100)}%</span><span class="cm-tag">${state.auto?'Auto-Pilot Active':'Manual Review'}</span></div>`;
+  if($('cmAutoRunAll'))$('cmAutoRunAll').disabled=running;
   $('cmPipelineTopic').addEventListener('change',e=>{state.topic=e.target.value;persistState().catch(err=>notify(err.message))});
   root.querySelectorAll('[data-step-index]').forEach(b=>b.addEventListener('click',()=>{state.active=Number(b.dataset.stepIndex);renderStudio();persistState().catch(()=>{})}));
   $('cmToggleEdit').onclick=()=>{active.edit=!active.edit;renderStudio()};
@@ -107,7 +108,7 @@
    }else step.output=await executeAI(meta.action,context);
    step.status='done';step.updatedAt=new Date().toISOString();step.refine='';
    await persistState();
-  }catch(error){step.status='error';notify(error.message||'Step failed');}
+  }catch(error){step.status='error';await persistState().catch(()=>{});notify(error.message||'Step failed');}
   finally{running=false;renderStudio()}
  }
  async function toggleAutoPilot(start){
@@ -115,12 +116,12 @@
   if(!enabled){await persistState();notify('Auto-Pilot paused');return}
   for(let i=start;i<5&&state.auto;i++){
    if(state.steps[i].status==='done')continue;
-   await runStep(i,'');
+   state.active=i;renderStudio();await runStep(i,'');
    if(state.steps[i].status==='error'){state.auto=false;break}
   }
   state.auto=false;await persistState();renderStudio();
  }
- async function runAll(){if(!state.topic.trim()){notify('Enter a topic first');return}state.auto=true;renderStudio();for(let i=0;i<5&&state.auto;i++){if(state.steps[i].status==='done')continue;await runStep(i,'');if(state.steps[i].status==='error'){state.auto=false;break}}state.auto=false;await persistState();renderStudio()}
+ async function runAll(){if(running)return;if(!state.topic.trim()){notify('Enter a topic first');return}state.auto=true;renderStudio();for(let i=0;i<5&&state.auto;i++){if(state.steps[i].status==='done')continue;state.active=i;renderStudio();await runStep(i,'');if(state.steps[i].status==='error'){state.auto=false;break}}state.auto=false;await persistState();renderStudio()}
  async function invoke(fn,body){const c=dbClient(),u=activeUser();if(!c||!u)throw new Error('Sign in first');const {data,error}=await c.functions.invoke(fn,{body});if(error)throw error;if(data?.error)throw new Error(data.error);return data}
  async function loadVault(){
   serviceRows=[];
