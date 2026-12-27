@@ -177,5 +177,9 @@
   function labelAction(action){return ({trend_research:'Scout रिसर्च',ideas:'Storysmith आइडिया',script:'स्क्रिप्ट',production_pack:'Studio production pack',quality_check:'Guardian जाँच'})[action]||action;}
 
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
+  if(typeof db!=='undefined'&&db?.auth){
+    db.auth.getSession().then(({data})=>{if(data?.session?.user)setTimeout(loadMemory,0);});
+    db.auth.onAuthStateChange((event,session)=>{if(session?.user)setTimeout(loadMemory,0);});
+  }
   window.addEventListener('cm:user-ready',loadMemory);
 })();
