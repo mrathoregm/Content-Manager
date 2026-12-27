@@ -48,6 +48,7 @@
   let busy = false;
   let savingProvider = false;
   let providerConfigs = [];
+  const FREE_MODELS={gemini:['gemini-3.8-flash','gemini-3.6-flash','gemini-3.5-flash-lite','gemini-3.1-flash-lite'],groq:['openai/gpt-oss-120b','qwen/qwen3.8-27b','openai/gpt-oss-20b'],openrouter:['openrouter/free','nvidia/nemotron-3.5-super-vl:free','google/gemma-4-26b-a4b-it:free']};
   const escapeHtml = value => String(value??'').replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
 
   function currentUser(){ try { return typeof user !== 'undefined' ? user : window.user || null; } catch (_) { return window.user || null; } }
@@ -64,7 +65,7 @@
           <p class="connNote">हर video task पहले priority list के पहले configured AI को जाएगा। जवाब की structure जाँची जाएगी; खराब/अधूरा हो तो उसी AI से एक सुधार होगा। फिर भी सही न हो तो अगला configured AI वही task संभालेगा। Manager provider, model और tried order दर्ज करेगा।</p>
           <div class="connSteps">
             <div class="connStep"><span class="connNum">1</span><div><b>यहीं API key जोड़ें</b><p>नीचे provider चुनकर API key डालें। Save दबाते ही key encrypted Supabase Vault में सुरक्षित होगी।</p></div></div>
-            <div class="connStep"><span class="connNum">2</span><div><b>एक या अधिक AI Providers जोड़ें</b><p>Gemini, Groq, OpenRouter, OpenAI, DeepSeek और Mistral को इसी पेज से जोड़ सकते हैं।</p></div></div>
+            <div class="connStep"><span class="connNum">2</span><div><b>एक या अधिक AI Providers जोड़ें</b><p>Gemini, Groq और OpenRouter के free API providers को इसी पेज से जोड़ सकते हैं।</p></div></div>
             <div class="connStep"><span class="connNum">3</span><div><b>Priority चुनें</b><p>हर provider के लिए priority number दें। 1 सबसे पहले चलेगा; समान priority पर सुरक्षित सूची का क्रम लागू होगा।</p></div></div>
           </div>
           <div class="connActions">
@@ -80,34 +81,35 @@
           <div class="connNote">API key सिर्फ Save करते समय सुरक्षित server endpoint को भेजी जाती है। Browser storage, creator profile और सामान्य database table में key नहीं रखी जाती। बाद में key दोबारा दिखाई नहीं जाएगी; बदलने के लिए नई key save करें।</div>
           <div class="connFormGrid">
             <label>AI Provider<select id="cmProviderSelect" class="connInput">
-              <option value="gemini">Google Gemini</option><option value="groq">Groq</option><option value="openrouter">OpenRouter</option><option value="openai">OpenAI</option><option value="deepseek">DeepSeek</option><option value="mistral">Mistral</option>
+              <option value="gemini">Google Gemini · Free tier</option><option value="groq">Groq · Free plan</option><option value="openrouter">OpenRouter · Free models</option>
             </select></label>
             <label>Priority (1 = first)<input id="cmProviderPriority" class="connInput" type="number" min="1" max="99" value="${Math.max(1,providerConfigs.length+1)}"></label>
             <label class="wide">API Key<input id="cmProviderKey" class="connInput" type="password" autocomplete="new-password" placeholder="Paste provider API key here"></label>
-            <label class="wide">Model ID <span class="connOptional">(OpenRouter के लिए जरूरी)</span><input id="cmProviderModel" class="connInput" type="text" autocomplete="off" placeholder="e.g. provider/model-name (optional for most providers)"></label>
+            <label class="wide">Model IDs <span class="connOptional">(एक लाइन में एक मॉडल; ऊपर से नीचे fallback order)</span><textarea id="cmProviderModel" class="connInput" rows="5" autocomplete="off" placeholder="पहले मॉडल से शुरुआत होगी; failure/limit पर अगला मॉडल चलेगा।"></textarea><small class="connOptional">नीचे दिए गए मॉडल IDs में से चुनकर एक-एक लाइन में डालें।</small></label>
           </div>
           <div class="connActions"><button class="btn primary" id="cmSaveProvider" type="button" ${savingProvider?'disabled':''}>${savingProvider?'Saving securely…':'Save API Key Securely'}</button></div>
           <div id="cmProviderSaveResult" class="connResult" style="display:none"></div>
           <div class="connNote"><b>Saved providers</b> — keys are masked. Use priority numbers to choose the order.</div>
           <div id="cmProviderList" class="connProviderList">${renderProviderList()}</div>
         </div>
-<div class="connCard"><div class="connTop"><div><h3>Provider support</h3><div class="connMeta">Managed securely inside this app</div></div><span class="connStatus ok">6 providers</span></div><p class="connNote">Gemini, Groq, OpenRouter, OpenAI, DeepSeek और Mistral उपलब्ध हैं। हर saved provider encrypted Supabase Vault से runtime पर पढ़ा जाएगा। API keys की plaintext copy app database या browser storage में नहीं रखी जाती।</p></div>
+<div class="connCard"><div class="connTop"><div><h3>Provider support</h3><div class="connMeta">Managed securely inside this app</div></div><span class="connStatus ok">3 free providers</span></div><p class="connNote">फिलहाल free API access वाले Gemini, Groq और OpenRouter उपलब्ध हैं। OpenAI, DeepSeek और Mistral API शामिल नहीं हैं क्योंकि इनके API इस्तेमाल के लिए भुगतान/बिलिंग चाहिए। हर saved provider encrypted Supabase Vault से runtime पर पढ़ा जाएगा। API keys की plaintext copy app database या browser storage में नहीं रखी जाती।</p></div>
         <div class="connCard"><div class="connTop"><div><h3>Web Research</h3><div class="connMeta">Separate from AI providers</div></div><span class="connStatus ok">Keyless search fallback in code</span></div><p class="connNote">Tavily keyless mode और Google News RSS source leads के रूप में इस्तेमाल होते हैं। ये AI agents नहीं हैं और social-platform trend rankings का प्रमाण नहीं हैं। जरूरत पड़ने पर TAVILY_API_KEY अलग server-side secret के रूप में जोड़ी जा सकती है। Web research हर task पर जरूरत के अनुसार होगी; permanent knowledge archive नहीं बनाया जाएगा।</p></div>
       </div>`;
     const saveButton=$('cmSaveProvider'); if(saveButton)saveButton.onclick=saveProvider;
     const providerSelect=$('cmProviderSelect'); if(providerSelect)providerSelect.onchange=updateProviderFields;
+    updateProviderFields();
     document.querySelectorAll('[data-delete-provider]').forEach(button=>button.onclick=()=>deleteProvider(button.dataset.deleteProvider));
     $('cmTestGemini').onclick=testGemini;
   }
 
   function renderProviderList(){
     if(!providerConfigs.length)return '<div class="connEmpty">अभी कोई API key सेव नहीं है। ऊपर से पहला provider जोड़ें।</div>';
-    return providerConfigs.map(item=>'<div class="connProviderRow"><div><b>'+escapeHtml(item.provider_id.toUpperCase())+' · Priority '+escapeHtml(item.priority)+'</b><small>'+escapeHtml(item.model||'Default model')+' · '+escapeHtml(item.masked_key||'••••')+' · Encrypted in Vault</small></div><button type="button" class="connDelete" data-delete-provider="'+escapeHtml(item.provider_id)+'">Remove</button></div>').join('');
+    return providerConfigs.map(item=>{let models=[];try{models=JSON.parse(item.model||'[]');}catch(_){models=[item.model].filter(Boolean);}if(!Array.isArray(models))models=[String(models)];return '<div class="connProviderRow"><div><b>'+escapeHtml(item.provider_id.toUpperCase())+' · Priority '+escapeHtml(item.priority)+'</b><small>'+escapeHtml(models.join(' → ')||'Default model')+' · '+escapeHtml(item.masked_key||'••••')+' · Encrypted in Vault</small></div><button type="button" class="connDelete" data-delete-provider="'+escapeHtml(item.provider_id)+'">Remove</button></div>';}).join('');
   }
   function updateProviderFields(){
     const provider=$('cmProviderSelect')?.value;
     const model=$('cmProviderModel');
-    if(model)model.placeholder=provider==='openrouter'?'Required: provider/model-name':'Model ID (optional; provider default will be used)';
+    if(model){model.value=FREE_MODELS[provider].join('\n');model.placeholder='One model ID per line; first = highest priority';}
   }
   async function providerRequest(body){
     const client=currentDb(),u=currentUser();if(!client||!u)throw new Error('पहले Content Manager में sign in करें।');
@@ -124,10 +126,11 @@
     if(savingProvider)return;
     const provider=$('cmProviderSelect')?.value;
     const key=$('cmProviderKey')?.value?.trim()||'';
-    const model=$('cmProviderModel')?.value?.trim()||'';
+    const modelLines=($('cmProviderModel')?.value||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+    const model=JSON.stringify([...new Set(modelLines)]);
     const priority=Number($('cmProviderPriority')?.value||providerConfigs.length+1);
     if(!key){const r=$('cmProviderSaveResult');r.style.display='block';r.className='connResult bad';r.textContent='पहले API key डालें।';return;}
-    if(provider==='openrouter'&&!model){const r=$('cmProviderSaveResult');r.style.display='block';r.className='connResult bad';r.textContent='OpenRouter के लिए Model ID जरूरी है।';return;}
+    if(!modelLines.length){const r=$('cmProviderSaveResult');r.style.display='block';r.className='connResult bad';r.textContent='कम-से-कम एक Model ID डालें।';return;}
     if(!Number.isInteger(priority)||priority<1||priority>99){const r=$('cmProviderSaveResult');r.style.display='block';r.className='connResult bad';r.textContent='Priority 1 से 99 के बीच रखें।';return;}
     savingProvider=true;render();
     const status=$('cmProviderSaveResult');status.style.display='block';status.textContent='API key encrypted Vault में सुरक्षित की जा रही है…';
