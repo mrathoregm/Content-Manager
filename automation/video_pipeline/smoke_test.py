@@ -65,7 +65,18 @@ def main():
         assert 1.2 <= duration <= 1.8, f"Unexpected output duration: {duration}"
         metadata = pipeline.validate_final_render(output, 1.5)
         assert metadata["width"] == 1080 and metadata["height"] == 1920 and metadata["audio_codec"]
-        print(f"FFmpeg render smoke test passed: {duration:.3f}s")
+        # Full-track browser-generated voiceover merge uses no external API.
+        custom_work = work / "custom-voiceover"
+        custom_work.mkdir()
+        custom_output = pipeline.render_final(
+            scenes, assets, {},
+            {"full_voiceover_path": str(voice), "social_handle": "creator_test"},
+            custom_work,
+        )
+        custom_meta = pipeline.validate_final_render(custom_output, 1.5)
+        assert custom_meta["width"] == 1080 and custom_meta["height"] == 1920
+        assert 1.2 <= custom_meta["duration_seconds"] <= 1.8
+        print(f"FFmpeg render smoke test passed: {duration:.3f}s; full voiceover merge passed.")
 
 
 if __name__ == "__main__":
