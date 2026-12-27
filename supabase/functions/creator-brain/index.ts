@@ -87,7 +87,9 @@ Deno.serve(async (req: Request) => {
     "USER INSTRUCTION: " + message,
   ].join("\n\n");
 
-  const generated = await generateWithProviderChain({
+  let generated:any;
+  try {
+    generated = await generateWithProviderChain({
     systemInstruction: "You are Video Manager. Return only valid JSON matching the exact plan schema. Stay strictly within video production. Do not invent actions or claim work is complete.",
     prompt,
     generationConfig: { temperature: 0.2, maxOutputTokens: 1800, responseMimeType: "application/json" },
@@ -100,6 +102,12 @@ Deno.serve(async (req: Request) => {
       } catch { return "Return syntactically valid JSON only, with no markdown fences."; }
     },
   });
+
+  } catch (error) {
+    const message=error instanceof Error?error.message:String(error);
+    console.error("Video Manager provider chain failed:",message);
+    return json({error:message,provider_status:"unavailable"},503);
+  }
   const provider = generated.provider;
   const model = generated.model;
   const text = generated.text;
