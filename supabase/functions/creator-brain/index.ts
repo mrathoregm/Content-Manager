@@ -87,14 +87,14 @@ Deno.serve(async (req: Request) => {
 
   const geminiKey = Deno.env.get("GEMINI_API_KEY");
   const groqKey = Deno.env.get("GROQ_API_KEY");
-  const geminiModel = Deno.env.get("GEMINI_MODEL") || "gemini-2.5-flash";
+  const geminiModel = Deno.env.get("GEMINI_MODEL") || "gemini-3.8-flash";
   let provider = "";
   let model = "";
   let text = "";
   let lastError = "No AI provider is configured.";
 
   if (geminiKey) {
-    const candidates = [...new Set([geminiModel, "gemini-2.5-flash"])];
+    const candidates = [...new Set([geminiModel, "gemini-3.5-flash-lite", "gemini-3.8-flash"])];
     for (const candidate of candidates) {
       try {
         const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + candidate + ":generateContent?key=" + encodeURIComponent(geminiKey), {
