@@ -2,10 +2,11 @@ name: Validate Video Pipeline
 
 on:
   push:
-    branches: [video-pipeline-foundation, stage7-smart-repair-foundation, stage6-render-quality, stage6-owner-bgm-upload, stage7-asset-review-panel]
+    branches: [video-pipeline-foundation, stage7-smart-repair-foundation, stage6-render-quality, stage6-owner-bgm-upload, stage7-asset-review-panel, creator-voiceover-studio]
     paths:
       - "automation/video_pipeline/**"
       - "assets/js/pipeline-studio.js"
+      - "assets/js/voiceover-studio.js"
       - "index.html"
       - "supabase/functions/video-job-control/**"
       - "supabase/functions/video-runner-bridge/**"
@@ -33,7 +34,9 @@ jobs:
         with:
           python-version: "3.11"
       - name: Validate pipeline browser JavaScript syntax
-        run: node --check assets/js/pipeline-studio.js
+        run: |
+          node --check assets/js/pipeline-studio.js
+          node --check assets/js/voiceover-studio.js
       - name: Validate Python syntax
         run: python -m py_compile automation/video_pipeline/pipeline.py
       - name: Install pipeline dependencies
