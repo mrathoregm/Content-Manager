@@ -266,6 +266,14 @@
     ["Re-enter key to test","टेस्ट के लिए key फिर डालें"],
     ["Configuration field","कॉन्फ़िगरेशन फ़ील्ड"],
     ["No quota-safe test","कोटा-सेफ टेस्ट उपलब्ध नहीं"],
+    ["Needs review","रिव्यू बाकी"],
+    ["⚡ Auto-Pilot Mode ON","⚡ ऑटो-पायलट चालू"],
+    ["⚡ Auto-Pilot Mode OFF","⚡ ऑटो-पायलट बंद"],
+    ["Approve & Next →","स्वीकृत करें और आगे →"],
+    ["Voice & Audio","आवाज़ और ऑडियो"],
+    ["Meme Cues","मीम संकेत"],
+    ["Quality Review","गुणवत्ता जाँच"],
+    ["Copyright Review","कॉपीराइट जाँच"],
   ];
   const enToHi = new Map(pairs), hiToEn = new Map(pairs.map(([en,hi])=>[hi,en]));
   let language = 'en';
