@@ -100,7 +100,8 @@
       if(data?.provider!=='gemini')throw new Error('Backend returned a response, but provider was '+String(data?.provider||'unknown')+'. Gemini is not yet verified.');
       state.gemini={status:'connected',model:data.model||'Gemini',testedAt:new Date().toISOString()};
       await persist();
-      result.className='connResult ok';result.textContent='✓ Gemini live test successful. Model: '+state.gemini.model+'. Creator Brain ने authenticated request पर वास्तविक provider response प्राप्त किया।';
+      render();
+      const successResult=$('cmGeminiResult');successResult.style.display='block';successResult.className='connResult ok';successResult.textContent='✓ Gemini live test successful. Model: '+state.gemini.model+'. Creator Brain ने authenticated request पर वास्तविक provider response प्राप्त किया।';
     }catch(e){
       const message=String(e?.message||e);
       state.gemini={status:'not_tested',model:null,testedAt:new Date().toISOString(),lastError:message.slice(0,500)};
