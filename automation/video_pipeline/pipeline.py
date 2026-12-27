@@ -527,11 +527,20 @@ def validate_final_render(path:Path,expected_duration:float)->dict[str,Any]:
 
 def render_final(scenes:list[dict[str,str]],assets:dict[str,dict[str,str]],audio:dict[str,dict[str,Any]],brief:dict[str,Any],workdir:Path)->Path:
     videos=[];waves=[];subs=[];cursor=0.0
+    full_voice=str(brief.get("full_voiceover_path") or "")
+    if full_voice:
+        total_voice_duration=probe_duration(Path(full_voice))
+        weights=[max(1,len(scene.get("voiceover_text","").split())) for scene in scenes]
+        weight_total=sum(weights) or 1
+        scene_durations={scene["scene_id"]:total_voice_duration*weights[i]/weight_total for i,scene in enumerate(scenes)}
+    else:
+        scene_durations={scene["scene_id"]:float(audio[scene["scene_id"]]["duration_seconds"]) for scene in scenes}
     for scene in scenes:
-        sid=scene["scene_id"];duration=float(audio[sid]["duration_seconds"])
+        sid=scene["scene_id"];duration=scene_durations[sid]
         videos.append(render_scene_visual(scene,assets.get(sid,{}),duration,workdir))
-        wav=workdir/f"{sid}.wav"
-        run_cmd(["ffmpeg","-y","-i",audio[sid]["path"],"-ar","48000","-ac","2","-c:a","pcm_s16le",str(wav)],timeout=120);waves.append(wav)
+        if not full_voice:
+            wav=workdir/f"{sid}.wav"
+            run_cmd(["ffmpeg","-y","-i",audio[sid]["path"],"-ar","48000","-ac","2","-c:a","pcm_s16le",str(wav)],timeout=120);waves.append(wav)
         phrases=caption_phrases(scene["voiceover_text"])
         total_words=sum(max(1,len(p.split())) for p in phrases) or 1
         phrase_cursor=cursor
@@ -546,7 +555,10 @@ def render_final(scenes:list[dict[str,str]],assets:dict[str,dict[str,str]],audio
     srt.write_text("".join(subs),encoding="utf-8")
     joined_v=workdir/"joined_video.mp4";joined_a=workdir/"joined_audio.wav"
     run_cmd(["ffmpeg","-y","-f","concat","-safe","0","-i",str(vlist),"-c","copy",str(joined_v)],timeout=300)
-    run_cmd(["ffmpeg","-y","-f","concat","-safe","0","-i",str(alist),"-c","copy",str(joined_a)],timeout=180)
+    if full_voice:
+        joined_a=Path(full_voice)
+    else:
+        run_cmd(["ffmpeg","-y","-f","concat","-safe","0","-i",str(alist),"-c","copy",str(joined_a)],timeout=180)
     handle=str(brief.get("social_handle") or "").strip().lstrip("@")
     handle_file=workdir/"handle.txt";handle_file.write_text("@"+handle if handle else "",encoding="utf-8")
     cta_file=workdir/"cta.txt";cta_file.write_text(str(brief.get("cta") or "Like • Share • Follow"),encoding="utf-8")
@@ -686,7 +698,7 @@ def prepare_owner_bgm(brief:dict[str,Any],job_id:str,workdir:Path,token:str)->No
 def prepare_owner_voiceover(brief:dict[str,Any],job_id:str,workdir:Path,token:str)->dict[str,Any]|None:
     storage_path=str(brief.get("voiceover_asset_path") or "").strip()
     if not storage_path:return None
-    if not storage_path.startswith(str(job_id and "") ) and not storage_path.lower().endswith(".wav"):
+    if not storage_path.lower().endswith(".wav"):
         raise PipelineError("Owner voiceover must be a WAV asset.")
     destination=workdir/"owner_voiceover.wav"
     if not destination.exists():
