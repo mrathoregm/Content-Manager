@@ -50,7 +50,7 @@
   const {error:saveError}=await c.from('creator_settings').upsert({owner_id:u.id,preferences},{onConflict:'owner_id'});
   if(saveError)throw saveError;
  }
- function statusLabel(step){return step.status==='done'?'✓ Done':step.status==='running'?'Running':step.status==='error'?'Error':'Pending'}
+ function statusLabel(step){return step.status==='done'?'✓ Done':step.status==='running'?'Running':step.status==='review'?'Needs review':step.status==='error'?'Error':'Pending'}
  function renderStudio(){
   const root=$('cmCreatorStudio');if(!root)return;
   const active=state.steps[state.active]||state.steps[0],meta=STEPS[state.active];
@@ -77,7 +77,7 @@
   $('cmPipelineTopic').addEventListener('change',e=>{state.topic=e.target.value;persistState().catch(err=>notify(err.message))});
   root.querySelectorAll('[data-step-index]').forEach(b=>b.addEventListener('click',()=>{state.active=Number(b.dataset.stepIndex);renderStudio();persistState().catch(()=>{})}));
   $('cmToggleEdit').onclick=()=>{active.edit=!active.edit;renderStudio()};
-  $('cmSaveEdit')?.addEventListener('click',async()=>{active.output=$('cmManualText').value;active.edit=false;active.status='done';active.updatedAt=new Date().toISOString();await persistState();renderStudio();notify('Saved')});
+  $('cmSaveEdit')?.addEventListener('click',async()=>{active.output=$('cmManualText').value;active.edit=false;active.status='review';active.approvedAt=null;active.updatedAt=new Date().toISOString();await persistState();renderStudio();notify('Saved')});
   $('cmRefineInput').addEventListener('input',e=>active.refine=e.target.value);
   $('cmRefine').onclick=async()=>{active.refine=$('cmRefineInput').value.trim();await runStep(state.active,active.refine);};
   $('cmRunStep').onclick=()=>runStep(state.active,'');
@@ -106,7 +106,7 @@
     const rights=await executeAI('copyright_review',context+'\nCheck copyright and reuse risk for the current content pack. Do not invent licenses or claim verification without evidence.');
     step.output='QUALITY REVIEW\n'+quality+'\n\nCOPYRIGHT REVIEW\n'+rights;
    }else step.output=await executeAI(meta.action,context);
-   step.status='done';step.updatedAt=new Date().toISOString();step.refine='';
+   step.status=state.auto?'done':'review';step.approvedAt=state.auto?new Date().toISOString():null;step.updatedAt=new Date().toISOString();step.refine='';
    await persistState();
   }catch(error){step.status='error';await persistState().catch(()=>{});notify(error.message||'Step failed');}
   finally{running=false;renderStudio()}
