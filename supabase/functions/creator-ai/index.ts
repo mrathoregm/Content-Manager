@@ -287,13 +287,21 @@ Deno.serve(async (req: Request) => {
     }
   }
 
-  const generated = await generateWithProviderChain({
+  let generated:any;
+  try {
+    generated = await generateWithProviderChain({
     systemInstruction: String((requestBody.system_instruction as any)?.parts?.[0]?.text || "You are a careful video-production agent. Return useful original work in Hindi."),
     prompt: String((requestBody.contents as any[])?.[0]?.parts?.[0]?.text || ""),
     generationConfig: requestBody.generationConfig as Record<string, unknown>,
     validate: (candidate) => validateVideoAgentOutput(action,candidate),
     excludeProviders: Array.isArray(body.exclude_providers) ? body.exclude_providers.map(String).slice(0,12) : [],
   });
+
+  } catch (error) {
+    const message=error instanceof Error?error.message:String(error);
+    console.error("Video task provider chain failed:",message);
+    return json({error:message,provider_status:"unavailable"},503);
+  }
   const output = generated.text;
   const provider = generated.provider;
   const model = generated.model;
