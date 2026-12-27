@@ -184,13 +184,19 @@ def validate_scenes(value:Any)->list[dict[str,str]]:
         scenes.append(scene)
     return scenes
 
+def custom_narration_matches(scenes:list[dict[str,str]],brief:dict[str,Any])->bool:
+    expected=str(brief.get("custom_voiceover_text") or "")
+    if not expected:return True
+    normalize=lambda value:re.sub(r"\s+","",str(value))
+    return normalize("".join(scene.get("voiceover_text","") for scene in scenes))==normalize(expected)
+
 def create_script(brief:dict[str,Any],research:dict[str,Any],providers:list[dict[str,Any]])->tuple[list[dict[str,str]],dict[str,str]]:
     system=("You are a copyright-conscious short-video scriptwriter and scene director. Create original work only. "
             "Never reproduce movie/TV dialogue, lyrics, creator scripts, famous meme catchphrases, copyrighted characters, "
-            "or imitate a living creator. Use research as factual context, never copy its wording. Avoid unsupported claims. "
+            "or imitate a living creator. Use research as factual context, never copy its wording. Avoid unsupported claims. " "If brief.custom_voiceover_text is supplied, preserve the exact narration wording and punctuation; divide it into scene voiceover_text segments in order without adding, deleting or rewriting spoken words. "
             "Return valid JSON only with a top-level scenes array. Each scene must contain scene_id, voiceover_text, "
             "visual_type (image or video), visual_prompt, meme_overlay_keyword, bgm_mood. Do not request copyrighted music.")
-    prompt=json.dumps({"brief":brief,"research":research,"instructions":{"scene_count":"Usually 4-8 scenes appropriate to duration.","hook":"Hook in first 2 seconds, clear payoff, natural CTA.","visuals":"Original generic visual prompts; no brand logos or celebrity likenesses.","meme":"Short original reaction label, not a famous meme image or dialogue.","music":"Mood only; no copyrighted song or artist names."}},ensure_ascii=False)
+    prompt=json.dumps({"brief":brief,"research":research,"voiceover_text":brief.get("custom_voiceover_text") or None,"instructions":{"scene_count":"Usually 4-8 scenes appropriate to duration.","hook":"Hook in first 2 seconds, clear payoff, natural CTA.","visuals":"Original generic visual prompts; no brand logos or celebrity likenesses.","meme":"Short original reaction label, not a famous meme image or dialogue.","music":"Mood only; no copyrighted song or artist names."}},ensure_ascii=False)
     failures=[]
     order={"groq":1,"openrouter":2,"gemini":3}
     for provider in sorted(providers,key=lambda p:(order.get(str(p.get("provider_id","")).lower(),9),int(p.get("priority",99)))):
@@ -201,10 +207,15 @@ def create_script(brief:dict[str,Any],research:dict[str,Any],providers:list[dict
             continue
         try:
             raw,model=call_text_provider(provider,system,prompt)
-            try:scenes=validate_scenes(parse_json_payload(raw))
+            try:
+                scenes=validate_scenes(parse_json_payload(raw))
+                if not custom_narration_matches(scenes,brief) and brief.get("custom_voiceover_text"):
+                    raise PipelineError("Generated scene narration did not preserve the supplied voiceover script exactly.")
             except Exception as issue:
                 repair=prompt+"\n\nYour previous response failed validation: "+str(issue)+"\nReturn corrected complete JSON only.\nPrevious response:\n"+raw[:8000]
                 raw,model=call_text_provider(provider,system,repair);scenes=validate_scenes(parse_json_payload(raw))
+                if brief.get("custom_voiceover_text") and re.sub(r"\s+","", "".join(s["voiceover_text"] for s in scenes))!=re.sub(r"\s+","",str(brief["custom_voiceover_text"])):
+                    raise PipelineError("Repaired scene narration did not preserve the supplied voiceover script exactly.")
             return scenes,{"provider":pid,"model":model,"fallback_order":"Groq -> OpenRouter Free -> Gemini"}
         except Exception as exc:
             failures.append(pid+": "+str(exc)[:200]);log("Text provider fallback: "+pid+" failed.")
@@ -228,7 +239,7 @@ def guardian_review_once(scenes:list[dict[str,str]],research:dict[str,Any],brief
             "Check factual support against supplied research, originality, copyright/reused-content risk, "
             "privacy, safety, advertiser suitability, platform policy risk, language, hook, story coherence, "
             "pacing, captionability and whether visuals can be legally sourced. Never claim legal certainty. "
-            "Return JSON only: verdict PASS, REVISE, or AVOID; summary; issues array; revised_scenes array or null. "
+            "Return JSON only: verdict PASS, REVISE, or AVOID; summary; issues array; revised_scenes array or null. " "If the brief contains custom_voiceover_text, never alter, reorder, add or remove any spoken words in revised_scenes; only adjust visual direction and non-spoken metadata. "
             "Use AVOID for clearly unsafe, copied, deceptive, or unfixable rights problems. Use REVISE for fixable "
             "problems and provide a complete corrected revised_scenes array with all required scene fields. "
             "Use PASS only when no blocking issue remains. Never invent evidence or claim monetization is guaranteed.")
@@ -268,6 +279,11 @@ def guardian_gate(scenes:list[dict[str,str]],research:dict[str,Any],brief:dict[s
         return scenes,audit
     try:
         revised=validate_scenes(report.get("revised_scenes"))
+        if not custom_narration_matches(revised,brief):
+            audit["verdict"]="REVIEW_REQUIRED"
+            audit["issues"]=(audit["issues"]+["Guardian revision changed the locked custom voiceover script; production is held to prevent audio/caption mismatch."])[:12]
+            audit["production_blocked"]=True
+            return scenes,audit
         audit["revisions"]=1
         second,second_meta=guardian_review_once(revised,research,brief,providers,report["issues"])
         audit["second_review"]={"verdict":second["verdict"],"summary":second["summary"],
@@ -527,11 +543,20 @@ def validate_final_render(path:Path,expected_duration:float)->dict[str,Any]:
 
 def render_final(scenes:list[dict[str,str]],assets:dict[str,dict[str,str]],audio:dict[str,dict[str,Any]],brief:dict[str,Any],workdir:Path)->Path:
     videos=[];waves=[];subs=[];cursor=0.0
+    full_voice=str(brief.get("full_voiceover_path") or "")
+    if full_voice:
+        total_voice_duration=probe_duration(Path(full_voice))
+        weights=[max(1,len(scene.get("voiceover_text","").split())) for scene in scenes]
+        weight_total=sum(weights) or 1
+        scene_durations={scene["scene_id"]:total_voice_duration*weights[i]/weight_total for i,scene in enumerate(scenes)}
+    else:
+        scene_durations={scene["scene_id"]:float(audio[scene["scene_id"]]["duration_seconds"]) for scene in scenes}
     for scene in scenes:
-        sid=scene["scene_id"];duration=float(audio[sid]["duration_seconds"])
+        sid=scene["scene_id"];duration=scene_durations[sid]
         videos.append(render_scene_visual(scene,assets.get(sid,{}),duration,workdir))
-        wav=workdir/f"{sid}.wav"
-        run_cmd(["ffmpeg","-y","-i",audio[sid]["path"],"-ar","48000","-ac","2","-c:a","pcm_s16le",str(wav)],timeout=120);waves.append(wav)
+        if not full_voice:
+            wav=workdir/f"{sid}.wav"
+            run_cmd(["ffmpeg","-y","-i",audio[sid]["path"],"-ar","48000","-ac","2","-c:a","pcm_s16le",str(wav)],timeout=120);waves.append(wav)
         phrases=caption_phrases(scene["voiceover_text"])
         total_words=sum(max(1,len(p.split())) for p in phrases) or 1
         phrase_cursor=cursor
@@ -546,7 +571,10 @@ def render_final(scenes:list[dict[str,str]],assets:dict[str,dict[str,str]],audio
     srt.write_text("".join(subs),encoding="utf-8")
     joined_v=workdir/"joined_video.mp4";joined_a=workdir/"joined_audio.wav"
     run_cmd(["ffmpeg","-y","-f","concat","-safe","0","-i",str(vlist),"-c","copy",str(joined_v)],timeout=300)
-    run_cmd(["ffmpeg","-y","-f","concat","-safe","0","-i",str(alist),"-c","copy",str(joined_a)],timeout=180)
+    if full_voice:
+        joined_a=Path(full_voice)
+    else:
+        run_cmd(["ffmpeg","-y","-f","concat","-safe","0","-i",str(alist),"-c","copy",str(joined_a)],timeout=180)
     handle=str(brief.get("social_handle") or "").strip().lstrip("@")
     handle_file=workdir/"handle.txt";handle_file.write_text("@"+handle if handle else "",encoding="utf-8")
     cta_file=workdir/"cta.txt";cta_file.write_text(str(brief.get("cta") or "Like • Share • Follow"),encoding="utf-8")
@@ -554,7 +582,7 @@ def render_final(scenes:list[dict[str,str]],assets:dict[str,dict[str,str]],audio
     if handle:filters.append("drawtext=textfile='"+ffmpeg_path(handle_file)+"':fontcolor=white:fontsize=28:box=1:boxcolor=black@0.35:boxborderw=10:x=w-tw-40:y=40")
     scene_cursor=0.0
     for scene in scenes:
-        duration=float(audio[scene["scene_id"]]["duration_seconds"])
+        duration=scene_durations[scene["scene_id"]]
         keyword=str(scene.get("meme_overlay_keyword","")).strip()
         if keyword:
             overlay_file=workdir/(scene["scene_id"]+"_meme.txt")
@@ -682,6 +710,31 @@ def prepare_owner_bgm(brief:dict[str,Any],job_id:str,workdir:Path,token:str)->No
         if size<1000:raise PipelineError("Owner BGM upload is empty or invalid.")
     brief["licensed_bgm_path"]=str(destination)
 
+
+def prepare_owner_voiceover(brief:dict[str,Any],job_id:str,workdir:Path,token:str)->dict[str,Any]|None:
+    storage_path=str(brief.get("voiceover_asset_path") or "").strip()
+    if not storage_path:return None
+    if not storage_path.lower().endswith(".wav"):
+        raise PipelineError("Owner voiceover must be a WAV asset.")
+    destination=workdir/"owner_voiceover.wav"
+    if not destination.exists():
+        signed=bridge_call(token,{"action":"user_asset_download_url","job_id":job_id,"path":storage_path})
+        url=str(signed.get("download_url") or "")
+        if not url.startswith("https://"):raise PipelineError("Private voiceover download URL is invalid.")
+        response=HTTP.get(url,stream=True,timeout=(15,120));response.raise_for_status()
+        size=0
+        with destination.open("wb") as output:
+            for chunk in response.iter_content(262144):
+                if not chunk:continue
+                size+=len(chunk)
+                if size>50*1024*1024:raise PipelineError("Voiceover exceeds the 50 MiB limit.")
+                output.write(chunk)
+        if size<1000:raise PipelineError("Uploaded voiceover is empty or invalid.")
+    duration=round(probe_duration(destination),3)
+    if duration<=0:raise PipelineError("Could not measure generated voiceover duration.")
+    brief["full_voiceover_path"]=str(destination)
+    return {"path":str(destination),"duration_seconds":duration,"provider":"Puter.js / "+str(brief.get("voiceover_provider") or "TTS"),"voice":str(brief.get("voiceover_voice") or ""),"speed":brief.get("voiceover_speed"),"rights_review_required":True,"characters":len(str(brief.get("custom_voiceover_text") or ""))}
+
 def run_job(job:dict[str,Any],credentials:dict[str,Any],token:str)->None:
     job_id=str(job["id"]);brief=job.get("brief") if isinstance(job.get("brief"),dict) else {}
     providers=credentials.get("ai_providers",[]);secrets=credentials.get("pipeline",{})
@@ -740,8 +793,10 @@ def run_job(job:dict[str,Any],credentials:dict[str,Any],token:str)->None:
                 bridge_call(token,{"action":"update","job_id":job_id,"status":"awaiting_review","result":held,"preview_url":""})
                 return
             images=generate_scene_images(scenes,workdir,secrets,brief);log("Stage 3 complete; image scenes: "+str(len(images)))
-            audio=generate_voiceovers(scenes,workdir,str(brief.get("language") or "Hindi/Hinglish"),secrets)
+            audio=generate_voiceovers(scenes,workdir,str(brief.get("language") or "Hindi/Hinglish"),secrets) if not brief.get("voiceover_asset_path") else {}
             assets=prepare_video_assets(scenes,images,secrets,workdir)
+        custom_voice=prepare_owner_voiceover(brief,job_id,workdir,token)
+        if custom_voice:audio={"full":custom_voice}
         durations={sid:item["duration_seconds"] for sid,item in audio.items()}
         prepare_owner_bgm(brief,job_id,workdir,token)
         final=render_final(scenes,assets,audio,brief,workdir)

@@ -54,6 +54,19 @@ Deno.serve(async(req:Request)=>{
    if(payload.token&&!uploadUrl.includes("token="))uploadUrl+=(uploadUrl.includes("?")?"&":"?")+"token="+encodeURIComponent(String(payload.token));
    return json({ok:true,path,upload_url:uploadUrl,content_type:mimeByExt[ext]});
   }
+
+  if(action==="voiceover_upload_url"){
+   const fileName=String(body.file_name||"").split(/[\\/]/).pop()||"";
+   if(!fileName.toLowerCase().endsWith(".wav"))return json({error:"Voiceover upload must be a WAV file exported by Creator Voice Lab."},400);
+   const requested=String(body.content_type||"").toLowerCase();
+   if(requested&&requested!=="audio/wav"&&requested!=="audio/x-wav"&&requested!=="application/octet-stream")return json({error:"Voiceover content type must be audio/wav."},400);
+   const path=ownerId+"/voiceover/"+crypto.randomUUID()+".wav";
+   const signed=await fetch(base+"/storage/v1/object/upload/sign/video-pipeline-assets/"+path,{method:"POST",headers:{apikey:serviceKey,Authorization:"Bearer "+serviceKey},signal:AbortSignal.timeout(15000)});
+   const payload=await signed.json().catch(()=>({}));if(!signed.ok)return json({error:"Could not prepare private voiceover upload."},500);
+   const raw=String(payload.url||payload.signedURL||"");let uploadUrl=raw.startsWith("http")?raw:base+"/storage/v1"+(raw.startsWith("/")?raw:"/"+raw);
+   if(payload.token&&!uploadUrl.includes("token="))uploadUrl+=(uploadUrl.includes("?")?"&":"?")+"token="+encodeURIComponent(String(payload.token));
+   return json({ok:true,path,upload_url:uploadUrl,content_type:"audio/wav"});
+  }
   if(action==="repair"){
    const id=String(body.job_id||""),stage=String(body.stage||""),feedback=String(body.feedback||"").trim();
    const stages=["research","script","guardian","images","voice","video","render"];
