@@ -47,7 +47,7 @@ Deno.serve(async(req:Request)=>{
    const path=owner+"/"+id+"/"+kind+"."+String(part).padStart(4,"0");
    const signed=await fetch(base+"/storage/v1/object/upload/sign/video-pipeline-assets/"+path,{method:"POST",headers:{apikey:key,Authorization:"Bearer "+key,"x-upsert":"true"},signal:AbortSignal.timeout(15000)});
    const payload=await signed.json().catch(()=>({}));if(!signed.ok)throw new Error("Could not create private artifact upload URL.");
-   const raw=String(payload.url||payload.signedURL||"");const uploadUrl=raw.startsWith("http")?raw:base+"/storage/v1"+(raw.startsWith("/")?raw:"/"+raw);
+   const raw=String(payload.url||payload.signedURL||"");let uploadUrl=raw.startsWith("http")?raw:base+"/storage/v1"+(raw.startsWith("/")?raw:"/"+raw);if(payload.token&&!uploadUrl.includes("token="))uploadUrl+=(uploadUrl.includes("?")?"&":"?")+"token="+encodeURIComponent(String(payload.token));
    return json({ok:true,path,upload_url:uploadUrl,token:payload.token||null});
   }
   if(action==="artifact_download_urls"){
