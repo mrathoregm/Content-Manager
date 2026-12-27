@@ -253,6 +253,10 @@
                 break;
               }
             }
+          }else{
+            needsAttention=true;
+            addTurn('assistant','Guardian का quality report valid JSON में नहीं मिला। इसे PASS नहीं माना जाएगा; कृपया review करें।\\n'+raw.slice(0,1600));
+            break;
           }
         }
       }
