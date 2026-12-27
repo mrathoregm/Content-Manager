@@ -136,7 +136,8 @@
     const observer=new MutationObserver(records=>records.forEach(record=>{
       record.addedNodes?.forEach(node=>{if(node.nodeType===Node.ELEMENT_NODE)apply(node);else if(node.nodeType===Node.TEXT_NODE)apply(node.parentElement);});
     }));
-    observer.observe(document.body,{childList:true,subtree:true});
+    observer.observe(document.body,{childList:true,subtree:true,characterData:true});
+    observer.takeRecords();
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
   window.cmSetUiLanguage=setLanguage;
