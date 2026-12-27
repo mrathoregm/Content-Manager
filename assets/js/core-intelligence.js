@@ -156,7 +156,7 @@
     planning=true;el('cmBrainState').textContent='● Thinking';
     let brain=null,plannerNote='';
     try{brain=await askCoreBrain(text);}catch(error){plannerNote='AI planner अभी उपलब्ध नहीं था, इसलिए मैंने अपने local intent rules से fallback plan बनाया।';console.warn('Core Brain planner fallback:',error.message||error);}
-    const allowedActions=new Set(["trend_research","ideas","script","production_pack","quality_check","series_plan","copyright_review","meme_audio_research"]);
+    const allowedActions=new Set(["trend_research","ideas","script","production_pack","quality_check","series_plan","copyright_review","meme_audio_research","revise_content"]);
     const remoteActions=Array.isArray(brain?.plan)?brain.plan.map(x=>x.action).filter(action=>allowedActions.has(action)):[];
     if(Array.isArray(brain?.memory_updates)&&brain.memory_updates.length){
       memory.learnedNotes=[...memory.learnedNotes,...brain.memory_updates.map(x=>String(x).slice(0,300))].slice(-20);
@@ -196,8 +196,8 @@
       for(let i=0;i<actions.length;i++){
         const action=actions[i];
         el('cmBrainState').textContent='● '+(i+1)+'/'+actions.length+' '+action.replace('_',' ');
-        const priorContext=outputs.map(item=>item.action+': '+String(item.result?.output||'').slice(0,420)).join('\n');
-        const stepTopic=(topic+'\nCreator Brain plan: '+JSON.stringify(plan)+'\nPrevious workflow output: '+priorContext).slice(0,1750);
+        const priorContext=outputs.slice(-3).map(item=>item.action+': '+String(item.result?.output||'').slice(0,2200)).join('\n');
+        const stepTopic=(topic+'\nCreator Brain plan: '+JSON.stringify(plan)+'\nPrevious workflow output: '+priorContext).slice(0,9000);
         const result=await runCreatorAI(action,stepTopic);
         if(!result)throw new Error('The '+action+' step did not return a successful result. Check the existing AI agent output and retry.');
         outputs.push({action,result});
