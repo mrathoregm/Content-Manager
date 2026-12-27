@@ -193,6 +193,7 @@ grant all on table public.user_api_keys to service_role;
       holdCard = card;
       holdStart = { x:event.clientX, y:event.clientY };
       holdTimer = window.setTimeout(() => {
+        holdTimer = 0; holdStart = null;
         if (!holdCard) return;
         contextTarget = target;
         holdCard.classList.add('long-press-active');
