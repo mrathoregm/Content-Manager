@@ -42,9 +42,7 @@
     ["The initial AI workflow is complete. This includes the production package and Guardian review; MP4 rendering and publishing are separate stages. Your approval is required before anything is published.","प्रारंभिक AI workflow पूरा हुआ। इसमें production package और Guardian review शामिल हैं; MP4 rendering और publishing अलग चरण हैं। कुछ भी publish करने से पहले आपकी approval जरूरी है।"],
     ["The requested stage is complete. The result is shown above.","अनुरोधित चरण पूरा हुआ। परिणाम ऊपर दिया गया है।"],
     ["The workflow stopped here: ","Workflow यहाँ रुक गया: "],
-    ["I marked this task as incomplete. The next stage will not run without a successful result.","मैंने इस task को अधूरा mark किया है। सफल परिणाम के बिना अगला चरण नहीं चलेगा।"]
-
-
+    ["I marked this task as incomplete. The next stage will not run without a successful result.","मैंने इस task को अधूरा mark किया है। सफल परिणाम के बिना अगला चरण नहीं चलेगा।"],
     ["Language","भाषा"],
     ["Image generation","Image generation"],
     ["Video generation","Video generation"],
@@ -112,8 +110,7 @@
     ["Open this draft in Video Studio first.","पहले इसी draft का Open in Video Studio बटन दबाएँ।"],
     ["Select the final MP4 for this draft and watch the full video first.","पहले इसी draft की final MP4 चुनें और पूरा video देखें।"],
     ["Select the final MP4 for this draft.","इस draft के लिए final MP4 चुनें।"],
-    ["Some initial work was saved. Check your library.","कुछ शुरुआती काम save हुआ है; library में जाँचें।"]
-
+    ["Some initial work was saved. Check your library.","कुछ शुरुआती काम save हुआ है; library में जाँचें।"],
     ["Production Workflow","प्रोडक्शन वर्कफ़्लो"],
     ["AI-POWERED CONTENT PIPELINE","AI-संचालित कंटेंट पाइपलाइन"],
     ["Manual review","मैन्युअल समीक्षा"],
@@ -212,7 +209,7 @@
     [" Some initial work was saved. Check your library."," कुछ शुरुआती काम save हुआ है; library में जाँचें।"],
     ["Open this draft in Video Studio first.","पहले इसी draft का Open in Video Studio बटन दबाएँ।"],
     ["Select this draft's final MP4 and watch the full video first.","पहले इसी draft की final MP4 चुनें और पूरा video देखें।"],
-    ["Select the final MP4 for this draft.","इस draft के लिए final MP4 चुनें।"]
+    ["Select the final MP4 for this draft.","इस draft के लिए final MP4 चुनें।"],
     ["Hindi","हिन्दी"],
     ["The AI video generator opens below. Remote generation and automatic file saving are not available for this external free generator.","AI video generator नीचे खुलता है। Free external generator को इस website से remotely start या उसकी generated file को अपने-आप save करना अभी संभव नहीं है।"],
     ["Production packs include exact meme insertion moments and a soundtrack cue sheet covering music ducking under speech, rises in gaps, fades, stops and track changes. This is an edit decision sheet; rendering-engine integration is still required to mix memes and audio into the final video file.","Production packs now include exact meme insertion moments and a soundtrack cue sheet: when music lowers under speech, rises in gaps, fades, stops or switches tracks. यह edit decision sheet है। वास्तविक video file में meme/audio mix करने के लिए rendering engine integration अभी बाकी है।"],
@@ -275,6 +272,29 @@
     ["Quality Review","गुणवत्ता जाँच"],
     ["Copyright Review","कॉपीराइट जाँच"],
     ["Needs refresh","दोबारा अपडेट करें"],
+    ["OPTIONAL CREATOR INPUT","वैकल्पिक क्रिएटर इनपुट"],
+    ["What would you like to create?","आप क्या बनाना चाहेंगे?"],
+    ["Leave this empty and AI will discover a relevant topic. Add your own idea whenever you want.","इसे खाली छोड़ें, AI अपने आप उपयुक्त विषय खोजेगा। चाहें तो अपना विचार भी लिख सकते हैं।"],
+    ["Manual topic is optional","विषय लिखना वैकल्पिक है"],
+    ["Script Preview · review before approval","स्क्रिप्ट प्रीव्यू · मंज़ूरी से पहले जाँचें"],
+    ["Review gate","समीक्षा का चरण"],
+    ["Edit the script above, preview the complete wording, then choose Approve & Next. Visuals and audio will not start before this approval.","ऊपर स्क्रिप्ट संपादित करें, पूरा पाठ देखें और फिर Approve & Next चुनें। आपकी मंज़ूरी से पहले विज़ुअल और ऑडियो शुरू नहीं होंगे।"],
+    ["What is the Final Pack?","Final Pack क्या है?"],
+    ["A production handoff: approved script, visual plan, audio cues, quality findings, rights checks and the remaining steps before a private video preview. It does not publish anything.","यह प्रोडक्शन की पूरी तैयारी है: मंज़ूर स्क्रिप्ट, विज़ुअल प्लान, ऑडियो संकेत, गुणवत्ता और अधिकारों की जाँच। यह कुछ भी सार्वजनिक रूप से प्रकाशित नहीं करता।"],
+    ["Trend Search & Topic Discovery","ट्रेंड खोज और विषय चयन"],
+    ["Script · Edit & Preview","स्क्रिप्ट · संपादन और प्रीव्यू"],
+    ["Visuals & Photo Generation","विज़ुअल और फोटो निर्माण"],
+    ["Audio & Voice Generation","ऑडियो और आवाज़ निर्माण"],
+    ["Safety Review & Final Pack","सुरक्षा जाँच और अंतिम पैक"],
+    ["Current topics, sources and audience signals","मौजूदा विषय, स्रोत और दर्शकों के संकेत"],
+    ["Review, edit and approve before media work","मीडिया बनाने से पहले जाँचें, संपादित करें और मंज़ूरी दें"],
+    ["Storyboard, scene prompts and image direction","स्टोरीबोर्ड, सीन प्रॉम्प्ट और इमेज निर्देश"],
+    ["Voice, music and sound cues · prepared alongside visuals","आवाज़, संगीत और साउंड संकेत · विज़ुअल के साथ तैयार"],
+    ["Quality, rights, safety and final production checklist","गुणवत्ता, अधिकार, सुरक्षा और अंतिम प्रोडक्शन चेकलिस्ट"],
+    ["VISUAL STORYBOARD & IMAGE PROMPTS","विज़ुअल स्टोरीबोर्ड और इमेज प्रॉम्प्ट"],
+    ["VOICE, MUSIC & SOUND PLAN","आवाज़, संगीत और साउंड प्लान"],
+    ["No manual topic was supplied. Discover a current, relevant topic for a Hindi/Hinglish creator and Indian audience; choose a focused original angle and clearly identify the sources used.","कोई विषय नहीं दिया गया। हिंदी/हिंग्लिश क्रिएटर और भारतीय दर्शकों के लिए मौजूदा उपयुक्त विषय खोजें, मौलिक दृष्टिकोण चुनें और स्रोत स्पष्ट करें।"],
+
   ];
   const enToHi = new Map(pairs), hiToEn = new Map(pairs.map(([en,hi])=>[hi,en]));
   let language = 'en';
