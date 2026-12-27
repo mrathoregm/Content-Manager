@@ -41,7 +41,7 @@
   const el = (id) => document.getElementById(id);
   const safe = (value) => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   const nowLabel = () => new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
-  let busy = false, planning = false, autoMode = false, pendingContinue = null;
+  let busy = false, planning = false, autoMode = false, approvalQueue = [], activeApproval = null;
   let memory = {turns:[], creatorPreferences:{}, lastPlan:null, learnedNotes:[]};
 
   function mount(){
@@ -68,6 +68,7 @@
     el('cmBrainInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();submit();}});
     el('cmWorkflowAuto').addEventListener('click',toggleAutoMode);
     renderWorkflow();
+    installStageObserver();
     loadMemory();
   }
 
@@ -116,9 +117,44 @@
     box.querySelectorAll('[data-stage-view]').forEach(button=>button.onclick=()=>button.closest('.workflowStage')?.classList.toggle('open'));
     box.querySelectorAll('[data-stage-approve]').forEach(button=>button.onclick=approveCurrentStage);
   }
-  function toggleAutoMode(){autoMode=!autoMode;memory.autoMode=autoMode;persistMemory();renderWorkflow();if(autoMode&&pendingContinue){const resume=pendingContinue;pendingContinue=null;resume();}}
-  function approveCurrentStage(){if(!pendingContinue)return;const resume=pendingContinue;pendingContinue=null;resume();}
-  async function waitForStageApproval(){if(autoMode)return;await new Promise(resolve=>{pendingContinue=resolve;});}
+  function activateNextApproval(){
+    if(activeApproval||!approvalQueue.length)return;
+    activeApproval=approvalQueue.shift();
+    activeApproval.run.waiting=true;
+    activeApproval.run.status='Awaiting approval';
+    renderWorkflow();
+  }
+  async function recordStage(action,topic,result){
+    if(!Array.isArray(memory.stageRuns))memory.stageRuns=[];
+    const run={action,label:labelAction(action),task:String(topic||'').slice(0,2200),provider:String(result.provider||'configured AI'),model:String(result.model||'not reported'),providers_tried:Array.isArray(result.providers_tried)?result.providers_tried:[],output:typeof result.output==='string'?result.output:JSON.stringify(result.output||result),status:autoMode?'Completed':'Queued for approval',waiting:false};
+    memory.stageRuns.push(run);memory.stageRuns=memory.stageRuns.slice(-8);persistMemory();renderWorkflow();
+    if(autoMode)return;
+    await new Promise(resolve=>{approvalQueue.push({run,resolve});activateNextApproval();});
+    run.waiting=false;run.status=autoMode?'Auto-approved':'Approved';persistMemory();renderWorkflow();
+  }
+  function installStageObserver(){
+    const original=window.runCreatorAI;
+    if(typeof original!=='function'||original.__cmObserved)return;
+    const wrapped=async function(action,topic,excludeProviders=[]){
+      const result=await original(action,topic,excludeProviders);
+      if(result)await recordStage(action,topic,result);
+      return result;
+    };
+    wrapped.__cmObserved=true;window.runCreatorAI=wrapped;
+  }
+  function toggleAutoMode(){
+    autoMode=!autoMode;memory.autoMode=autoMode;
+    if(autoMode){
+      if(activeApproval){const current=activeApproval;activeApproval=null;current.run.waiting=false;current.run.status='Auto-approved';current.resolve();}
+      while(approvalQueue.length){const item=approvalQueue.shift();item.run.waiting=false;item.run.status='Auto-approved';item.resolve();}
+    }else activateNextApproval();
+    persistMemory();renderWorkflow();
+  }
+  function approveCurrentStage(){
+    if(!activeApproval)return;
+    const current=activeApproval;activeApproval=null;current.run.waiting=false;current.run.status='Approved';current.resolve();
+    persistMemory();renderWorkflow();activateNextApproval();
+  }
   function classify(text){
     const s=text.toLowerCase();
     const makeVideo=/(वीडियो|video|रील|reel|short|एपिसोड|episode).*(बना|तैयार|create|make|बनाओ|करो)|(बना|तैयार|create|make).*(वीडियो|video|रील|reel|short)/i.test(s);
@@ -218,10 +254,7 @@
         const result=await runCreatorAI(action,stepTopic);
         if(!result)throw new Error('The '+action+' step did not return a successful result. Check the existing AI agent output and retry.');
         outputs.push({action,result});
-        memory.stageRuns.push({action,label:labelAction(action),task:stepTopic.slice(0,1800),provider:String(result.provider||'configured AI'),model:String(result.model||'not reported'),providers_tried:Array.isArray(result.providers_tried)?result.providers_tried:[],output:typeof result.output==='string'?result.output:JSON.stringify(result.output||result),status:autoMode?'Completed':'Awaiting approval',waiting:!autoMode});
-        persistMemory();renderWorkflow();
         addTurn('assistant',labelAction(action)+' · Provider: '+String(result.provider||'configured AI')+' · Model: '+String(result.model||'not reported')+' · Tried: '+(Array.isArray(result.providers_tried)?result.providers_tried.join(' → '):String(result.provider||'one provider')));
-        if(!autoMode){await waitForStageApproval();memory.stageRuns[memory.stageRuns.length-1].waiting=false;memory.stageRuns[memory.stageRuns.length-1].status=autoMode?'Auto-approved':'Approved';renderWorkflow();persistMemory();}
         const raw=typeof result.output==='string'?result.output:JSON.stringify(result.output||result);
         if(action==='quality_check'){
           const report=parseGuardianReport(raw);
@@ -300,7 +333,7 @@
       busy=false;el('cmBrainSend').disabled=false;el('cmBrainState').textContent='● Ready';el('cmBrainProgress').style.display='none';renderWorkflow();persistMemory();
     }
   }
-  function labelAction(action){return ({trend_research:'Trend & Source Research',ideas:'Idea Generation',script:'Script Development',production_pack:'Production Planning',quality_check:'Quality & Rights Review',revise_content:'Content Revision'})[action]||action;}
+  function labelAction(action){return ({trend_research:'Trend & Source Research',ideas:'Idea Generation',meme_audio_research:'Meme & Audio Research',script:'Script Development',production_pack:'Production Planning',quality_check:'Quality & Rights Review',copyright_review:'Copyright Review',revise_content:'Content Revision'})[action]||action;}
 
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
   if(typeof db!=='undefined'&&db?.auth){
