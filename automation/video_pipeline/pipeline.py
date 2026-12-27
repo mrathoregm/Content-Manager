@@ -273,25 +273,82 @@ def generate_scene_images(scenes:list[dict[str,str]],workdir:Path,secrets:dict[s
 
 # STAGE 4: voiceover is generated and measured BEFORE any video clip is created.
 # TTS service commercial rights are not presumed; human review is mandatory.
+def is_hindi_language(language:str,text:str)->bool:
+    return ("hi" in language.lower() or "hing" in language.lower()
+            or any("\u0900"<=ch<="\u097f" for ch in text))
+
 def tts_edge(text:str,destination:Path,language:str)->None:
-    voice="hi-IN-MadhurNeural" if ("hi" in language.lower() or "hing" in language.lower()) else "en-IN-PrabhatNeural"
-    run_cmd(["edge-tts","--voice",voice,"--text",text,"--write-media",str(destination)],timeout=120)
+    hindi=is_hindi_language(language,text)
+    voices=["hi-IN-MadhurNeural","hi-IN-SwaraNeural"] if hindi else ["en-IN-PrabhatNeural","en-IN-NeerjaNeural"]
+    errors=[]
+    for voice in voices:
+        try:
+            destination.unlink(missing_ok=True)
+            run_cmd(["edge-tts","--voice",voice,"--text",text,"--write-media",str(destination)],timeout=120)
+            if destination.exists() and destination.stat().st_size>1000:return
+            raise PipelineError("Edge TTS returned an empty audio file.")
+        except Exception as exc:
+            errors.append(voice+": "+str(exc)[:120])
+    raise PipelineError("Microsoft Edge TTS voices failed: "+"; ".join(errors))
+
+def build_azure_ssml(text:str,language:str)->str:
+    import html
+    hindi=is_hindi_language(language,text)
+    voice="hi-IN-MadhurNeural" if hindi else "en-IN-PrabhatNeural"
+    locale="hi-IN" if hindi else "en-IN"
+    safe=html.escape(text,quote=False)
+    return ('<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" '
+            'xml:lang="'+locale+'"><voice name="'+voice+'">'+safe+'</voice></speak>')
+
+def tts_azure(text:str,destination:Path,language:str,secrets:dict[str,str])->None:
+    key=secrets.get("azure_speech_key","").strip()
+    region=secrets.get("azure_speech_region","").strip().lower()
+    if not key or not re.fullmatch(r"[a-z0-9-]{2,40}",region):
+        raise PipelineError("Azure Speech F0 key/region is not configured.")
+    endpoint=f"https://{region}.tts.speech.microsoft.com/cognitiveservices/v1"
+    response=HTTP.post(endpoint,data=build_azure_ssml(text,language).encode("utf-8"),
+        headers={"Ocp-Apim-Subscription-Key":key,"Content-Type":"application/ssml+xml",
+                 "X-Microsoft-OutputFormat":"audio-24khz-48kbitrate-mono-mp3",
+                 "User-Agent":"ContentManagerVideoWorker/1.0"},timeout=(10,90))
+    if response.status_code>=400:
+        raise PipelineError(f"Azure Speech returned HTTP {response.status_code}: {response.text[:350]}")
+    if len(response.content)<1000 or not response.headers.get("content-type","").lower().startswith("audio/"):
+        raise PipelineError("Azure Speech did not return a valid audio stream.")
+    destination.write_bytes(response.content)
 
 def tts_gtts(text:str,destination:Path)->None:
     from gtts import gTTS
     lang="hi" if any("\u0900"<=c<="\u097f" for c in text) else "en"
     gTTS(text=text,lang=lang,slow=False).save(str(destination))
 
-def generate_voiceovers(scenes:list[dict[str,str]],workdir:Path,language:str)->dict[str,dict[str,Any]]:
+def generate_voiceovers(scenes:list[dict[str,str]],workdir:Path,language:str,secrets:dict[str,str]|None=None)->dict[str,dict[str,Any]]:
+    secrets=secrets or {}
     audio={}
     for scene in scenes:
         sid=scene["scene_id"];destination=workdir/f"{sid}.mp3";method=""
-        try:tts_edge(scene["voiceover_text"],destination,language);method="edge-tts"
+        errors=[]
+        try:
+            tts_edge(scene["voiceover_text"],destination,language);method="Microsoft Edge TTS (edge-tts)"
         except Exception as exc:
-            log("Primary TTS failed; trying gTTS: "+str(exc)[:150])
-            try:tts_gtts(scene["voiceover_text"],destination);method="gTTS"
-            except Exception as fallback:raise PipelineError("Both TTS providers failed for "+sid+": "+str(fallback)[:200])
-        audio[sid]={"path":str(destination),"duration_seconds":round(probe_duration(destination),3),"provider":method,"rights_review_required":True}
+            errors.append("Edge TTS: "+str(exc)[:140])
+            log("Microsoft Edge TTS unavailable; checking Azure Speech F0.")
+            try:
+                destination.unlink(missing_ok=True)
+                tts_azure(scene["voiceover_text"],destination,language,secrets)
+                method="Microsoft Azure Speech F0"
+            except Exception as azure_exc:
+                errors.append("Azure Speech: "+str(azure_exc)[:140])
+                log("Azure Speech unavailable; trying gTTS fallback.")
+                try:
+                    destination.unlink(missing_ok=True)
+                    tts_gtts(scene["voiceover_text"],destination);method="gTTS"
+                except Exception as fallback:
+                    errors.append("gTTS: "+str(fallback)[:140])
+                    raise PipelineError("All TTS providers failed for "+sid+": "+" | ".join(errors))
+        duration=round(probe_duration(destination),3)
+        if duration<=0:raise PipelineError("TTS duration is invalid for "+sid)
+        audio[sid]={"path":str(destination),"duration_seconds":duration,"provider":method,
+                    "characters":len(scene["voiceover_text"]),"rights_review_required":True}
     return audio
 
 # STAGE 5: stock video is optional; no paid HF inference is called in free-only mode.
