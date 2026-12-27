@@ -12,13 +12,13 @@ Deno.serve(async(req:Request)=>{
   if(req.method==="OPTIONS") return new Response("ok",{headers:cors});
   if(req.method!=="POST") return json({error:"Method not allowed"},405);
   const authHeader=req.headers.get("Authorization")||"";
-  const token=authHeader.replace(/^Bearer\\s+/i,"").trim();
+  const token=authHeader.replace(/^Bearer\s+/i,"").trim();
   if(!token) return json({error:"Sign in is required."},401);
   const url=Deno.env.get("SUPABASE_URL");
   const serviceKey=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const publicKey=Deno.env.get("SUPABASE_ANON_KEY")||Deno.env.get("SUPABASE_PUBLISHABLE_KEY")||serviceKey;
   if(!url||!serviceKey||!publicKey) return json({error:"Server configuration is incomplete."},500);
-  const base=url.replace(/\\/$/,"");
+  const base=url.replace(/\/$/,"");
   const auth=await fetch(base+"/auth/v1/user",{headers:{"apikey":publicKey,"Authorization":"Bearer "+token},signal:AbortSignal.timeout(10000)});
   if(!auth.ok) return json({error:"Your sign-in session is invalid or expired. Please sign in again."},401);
   const authUser=await auth.json().catch(()=>({}));
