@@ -48,10 +48,12 @@
  }
  function statusLabel(step){return step.status==='done'?'✓ Done':step.status==='running'?'Running':step.status==='review'?'Needs review':step.status==='stale'?'Needs refresh':step.status==='error'?'Error':'Pending'}
  function markDownstreamStale(index){state.steps.slice(index+1).forEach(step=>{if(step.status==='done'||step.status==='review'||step.status==='idle'||step.status==='error'){step.status='stale';step.approvedAt=null}})}
- function showStep(index){
+ function showStep(index,options={}){
   const next=Math.max(0,Math.min(STEPS.length-1,Number(index)));
   if(next===state.active)return;
-  state.active=next;renderStudio();persistState().catch(()=>{});
+  state.active=next;
+  if(options.history!==false){try{history.pushState({...history.state,cmAppGuard:true,contentManagerPage:'studio',cmStepIndex:next},'',location.href)}catch(_){}}
+  renderStudio();persistState().catch(()=>{});
  }
  function renderStudio(){
   const root=$('cmCreatorStudio');if(!root)return;
@@ -59,20 +61,20 @@
   root.innerHTML=`
    <div class="cm-shell-card">
     <div class="cm-toolbar"><input id="cmPipelineTopic" placeholder="Enter your video idea or topic..." value="${esc(state.topic)}"><span class="cm-tag">${state.steps.filter(x=>x.status==='done').length}/5 Done</span></div>
-    <div class="cm-step-index" style="margin-top:14px">${STEPS.map((s,i)=>`<button type="button" data-step-index="${i}" class="${i===state.active?'active':''}" style="--step:${s.color}"><b>0${i+1} · ${s.short}</b><small>${statusLabel(state.steps[i])}</small></button>`).join('')}</div>
+    <div id="studio-step-index" class="cm-step-index slide-track" style="margin-top:14px">${STEPS.map((s,i)=>`<button type="button" data-step-index="${i}" class="step-pill-btn ${i===state.active?'active':''}" style="--step:${s.color}"><b>0${i+1} · ${s.short}</b><small>${statusLabel(state.steps[i])}</small></button>`).join('')}</div>
    </div>
    <article class="cm-step-card" style="--step:${meta.color}">
     <div class="cm-step-top"><div><div class="eyebrow">STEP 0${state.active+1} / 05</div><h2>${meta.title}</h2><div class="muted" style="font-size:10px;margin-top:5px">${meta.hint}</div></div><span class="cm-step-status">${statusLabel(active)}</span></div>
     <details class="cm-step-output" open><summary>Generated Output</summary><pre>${esc(active.output||'No output yet. Run this step to generate its result.')}</pre></details>
     <div class="cm-step-actions">
-     <div class="cm-control"><div class="cm-control-head"><span>✎ Manual Edit</span><button class="miniBtn" id="cmToggleEdit">${active.edit?'Close':'Edit'}</button></div>${active.edit?`<textarea id="cmManualText">${esc(active.output)}</textarea><button class="btn secondary" id="cmSaveEdit">Save</button>`:''}</div>
-     <div class="cm-control"><div class="cm-control-head"><span>✦ AI Refine</span><span class="cm-tag">This step only</span></div><input id="cmRefineInput" placeholder="Tell AI what to change in this step..." value="${esc(active.refine||'')}"><button class="btn secondary" id="cmRefine">Update Step</button></div>
+     <div class="cm-control"><div class="cm-control-head"><span>✎ Manual Edit</span><button class="miniBtn" id="cmToggleEdit">${active.edit?'Close':'✎ Manual Edit'}</button></div>${active.edit?`<textarea id="cmManualText">${esc(active.output)}</textarea><button class="btn secondary" id="cmSaveEdit">Save</button>`:''}</div>
+     <div class="cm-control"><div class="cm-control-head"><span>✦ AI Refine</span><span class="cm-tag">This step only</span></div><input id="cmRefineInput" placeholder="What should AI change?" value="${esc(active.refine||'')}"><button class="btn secondary" id="cmRefine">Update Step</button></div>
     </div>
     <div class="cm-step-footer">
      <button class="miniBtn cm-step-nav" id="cmPrevStep" ${state.active===0?'disabled':''}>← Prev</button>
      <button class="btn" id="cmApproveNext" ${running?'disabled':''}>Approve & Next →</button>
      <button class="miniBtn cm-step-nav" id="cmNextStep" ${state.active===4?'disabled':''}>Next →</button>
-     <button class="btn secondary" id="cmAutoPilot" ${running&&!state.auto?'disabled':''}>⚡ Auto-Pilot Mode ${state.auto?'ON':'OFF'}</button>
+     <button class="btn secondary" id="cmAutoPilot" ${running&&!state.auto?'disabled':''}>⚡ Auto-Pilot ${state.auto?'ON':'OFF'}</button>
      <button class="miniBtn" id="cmRunStep" ${running?'disabled':''}>Regenerate</button>
     </div>
    </article>
@@ -225,6 +227,28 @@
    status.textContent=result?.supported===false?(result.message||'Test unavailable'):result?.connected?'Connected':'Test failed · HTTP '+(result?.status||'error');
   }catch(e){status.textContent='Test failed: '+(e.message||'Connection error')}
  }
+ window.ContentManagerCreatorStudio={
+  getState:()=>state,
+  goToStep:(index,options)=>showStep(index,options),
+  async refineStep(index,instruction){
+   if(index<0||index>=STEPS.length)throw new Error('Invalid pipeline step.');
+   if(state.active!==index)showStep(index,{history:false});
+   state.steps[index].refine=String(instruction||'');renderStudio();
+   await runStep(index,String(instruction||''));
+  },
+  async clearStep(index){
+   if(index<0||index>=STEPS.length)throw new Error('Invalid pipeline step.');
+   const step=state.steps[index];step.output='';step.status='idle';step.approvedAt=null;step.updatedAt=new Date().toISOString();step.edit=false;
+   markDownstreamStale(index);state.active=index;await persistState();renderStudio();
+  },
+  async duplicateStepAsDraft(index){
+   const c=dbClient(),u=activeUser(),step=state.steps[index];
+   if(!c||!u)throw new Error('Sign in to duplicate this step.');
+   if(!step||!step.output.trim())throw new Error('This step has no output to duplicate.');
+   const {error}=await c.from('content_items').insert({owner_id:u.id,title:(state.topic||'Creator idea')+' — '+STEPS[index].short+' copy',script:step.output,caption:'',platforms:['youtube','facebook','instagram'],language:'Hinglish',status:'draft'});
+   if(error)throw error;
+  }
+ };
  function mount(){
   if(!$('cmCreatorStudio')||!$('cmApiVault'))return;
   $('cmAutoRunAll').onclick=runAll;
