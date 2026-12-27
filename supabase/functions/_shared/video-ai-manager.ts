@@ -6,6 +6,7 @@ export type VideoAIRequest = {
   generationConfig?: Record<string, unknown>;
   validate?: (text: string) => string | null;
   maxProviders?: number;
+  excludeProviders?: string[];
 };
 type Provider = { id:string; kind:"gemini"|"openai"; key:string; baseUrl?:string; model:string };
 type ProviderResult = { text:string; provider:string; model:string; usage:unknown; providersTried:string[] };
@@ -83,7 +84,8 @@ async function callProvider(provider:Provider, systemInstruction:string, prompt:
 }
 
 export async function generateWithProviderChain(request:VideoAIRequest):Promise<ProviderResult> {
-  const providers = configuredProviders();
+  const excluded = new Set((request.excludeProviders || []).map(x=>String(x).toLowerCase()));
+  const providers = configuredProviders().filter(provider=>!excluded.has(provider.id));
   if (!providers.length) throw new Error("No video AI provider is configured. Add provider API keys as Supabase Edge Function Secrets.");
   const tried:string[]=[];
   const failures:string[]=[];
