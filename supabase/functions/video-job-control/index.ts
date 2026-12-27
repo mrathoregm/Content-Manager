@@ -42,7 +42,7 @@ Deno.serve(async(req:Request)=>{
 
 
   if(action==="bgm_upload_url"){
-   const fileName=String(body.file_name||"").split(/[\\/]/).pop()||"",ext=fileName.toLowerCase().match(/\\.[a-z0-9]+$/)?.[0]||"";
+   const fileName=String(body.file_name||"").split(/[\\/]/).pop()||"",ext=fileName.toLowerCase().match(/\.[a-z0-9]+$/)?.[0]||"";
    const mimeByExt:Record<string,string>={".mp3":"audio/mpeg",".wav":"audio/wav",".m4a":"audio/mp4",".aac":"audio/aac",".ogg":"audio/ogg",".webm":"audio/webm"};
    if(!mimeByExt[ext])return json({error:"Supported BGM formats: MP3, WAV, M4A, AAC, OGG or WEBM."},400);
    const requested=String(body.content_type||"").toLowerCase();
