@@ -409,4 +409,4 @@ $('resetPasswordEmail').onclick=async()=>{if(!user?.email){toast('No login email
 $('accountSignOut').onclick=async()=>{const {error}=await db.auth.signOut();if(error){toast(error.message);return}user=null;authVisible(true)};
 
 db.auth.getSession().then(({data})=>{user=data.session?.user||null;if(user)signedIn();else authVisible(true)});db.auth.onAuthStateChange((event,session)=>{if(session?.user){user=session.user;authVisible(false)}else if(event==='SIGNED_OUT'){user=null;authVisible(true)}});
-</script></body></html>
+</script><script src="./assets/js/core-intelligence.js?v=1" defer></script></body></html>
