@@ -43,7 +43,7 @@
  '#cmPipelineStudio .psEmpty{padding:16px;border:1px dashed #ffffff20;border-radius:12px;color:#8996b3;font-size:10px}',
  '@media(max-width:600px){#cmPipelineStudio .psGrid{grid-template-columns:1fr}#cmPipelineStudio .psCard{padding:14px}}'
  ].join('');
- let mounted=false,loading=false;
+ let mounted=false,loading=false,activeReviewJob=null,previewObjectUrl=null;
  function client(){try{return typeof db!=='undefined'?db:window.db||null}catch(_){return window.db||null}}
  function activeUser(){try{return typeof user!=='undefined'?user:window.user||null}catch(_){return window.user||null}}
  async function invoke(fn,body){
@@ -135,11 +135,20 @@
   const sourceHtml=sources.slice(0,8).map(s=>'<li><a href="'+safe(s.url)+'" target="_blank" rel="noopener noreferrer">'+safe(s.title||s.url)+'</a></li>').join('');
   const guardian=r.guardian||{};
   const guardianHtml=guardian.verdict?'<div class="psGroup">Guardian review · '+safe(guardian.verdict)+'</div><p class="psSub">'+safe(guardian.summary||'')+'</p>'+(Array.isArray(guardian.issues)&&guardian.issues.length?'<ul>'+guardian.issues.map(x=>'<li>'+safe(x)+'</li>').join('')+'</ul>':'<p class="psSub">No blocking issues reported. This is a risk screen, not a legal or monetization guarantee.</p>'):'<p class="psSub">Guardian review metadata is not available for this older job.</p>';
+  let persistentPreview='';
+  if(!preview&&Array.isArray(r.artifact_manifest?.preview)&&r.artifact_manifest.preview.length){
+   try{const signed=await invoke(JOB_FN,{action:'preview',job_id:id});const parts=await Promise.all(signed.urls.map(async u=>{const response=await fetch(u);if(!response.ok)throw new Error('Preview chunk download failed.');return response.blob();}));if(previewObjectUrl)URL.revokeObjectURL(previewObjectUrl);previewObjectUrl=URL.createObjectURL(new Blob(parts,{type:'video/mp4'}));persistentPreview=previewObjectUrl;}
+   catch(e){persistentPreview='';statusBox('psJobStatus','Private preview could not be loaded: '+(e.message||String(e)),'bad');}
+  }
+  const canRepair=Array.isArray(r.artifact_manifest?.bundle)&&r.artifact_manifest.bundle.length>0;
   $('psReviewBody').innerHTML='<b>'+safe(r.title||'Video draft')+'</b><p class="psSub">Text AI: '+safe(ai.provider||'unknown')+' / '+safe(ai.model||'')+' · Search: '+safe((research.search_methods||[]).join(', ')||'No live sources')+' · Duration: '+safe(r.total_duration_seconds||'?')+' sec</p>'+guardianHtml+
-   (preview?'<video class="psPreview" controls playsinline src="'+safe(preview)+'"></video>':'<div class="psEmpty">No hosted preview URL. Save Cloudinary free-plan credentials and confirm usage when creating a new job to receive a hosted preview.</div>')+
+   (preview?'<video class="psPreview" controls playsinline src="'+safe(preview)+'"></video>':(persistentPreview?'<video class="psPreview" controls playsinline src="'+safe(persistentPreview)+'"></video>':'<div class="psEmpty">Persistent preview is not available for this job.</div>'))+
    '<div class="psGroup">Script & scenes</div><ol>'+((r.scenes||[]).map(s=>'<li><b>'+safe(s.scene_id)+'</b>: '+safe(s.voiceover_text)+'</li>').join(''))+'</ol>'+
    '<div class="psGroup">Voice generation</div><p class="psSub">'+safe([...new Set(audio.map(a=>a.provider))].join(', ')||'No audio metadata')+' · ffprobe measured scene durations.</p>'+
-   '<div class="psGroup">Research sources</div><ul>'+sourceHtml+'</ul><p class="psSub">Rights review required. Publishing remains disabled.</p>';
+   '<div class="psGroup">Research sources</div><ul>'+sourceHtml+'</ul>'+
+   (canRepair?'<div class="psGroup">Supervisor feedback · targeted repair</div><p class="psSub">Choose the stage that needs correction. The worker restores saved assets and reruns that stage plus dependent stages only. No job is published automatically.</p><div class="psField"><label for="psRepairStage">Stage to repair</label><select id="psRepairStage"><option value="research">1 · Research</option><option value="script">2 · Script / scene direction</option><option value="guardian">Guardian review</option><option value="images">3 · Images</option><option value="voice">4 · Voiceover</option><option value="video">5 · Video assets</option><option value="render">6 · FFmpeg render / captions</option></select></div><div class="psField"><label for="psRepairFeedback">What should be corrected?</label><textarea id="psRepairFeedback" rows="3" maxlength="3000" placeholder="Write the problem and the change you want…"></textarea></div><div class="psBtns"><button id="psSubmitRepair" class="psBtn" type="button">Queue targeted repair</button></div><div id="psRepairStatus" class="psResult" style="display:none"></div>':'<p class="psSub">Targeted repair will be available for jobs created after private artifact storage is enabled.</p>')+
+   '<p class="psSub">Rights review required. Publishing remains disabled.</p>';
+  const repairButton=$('psSubmitRepair');if(repairButton)repairButton.addEventListener('click',submitRepair);
  }
  async function init(){
   if(mounted)return;mounted=true;render();
