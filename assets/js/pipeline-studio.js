@@ -158,7 +158,13 @@
  async function viewJob(id){
   const data=await invoke(JOB_FN,{action:'status',job_id:id}),job=data.job;if(!job){statusBox('psJobStatus','Job not found.','bad');return;}
   $('psReviewStatus').textContent=job.status.replaceAll('_',' ');
-  if(!job.result||!Object.keys(job.result).length){$('psReviewBody').innerHTML='<div class="psEmpty">Job '+safe(job.status)+'. '+safe(job.error_message||'No result yet.')+'</div>';return;}
+  if(!job.result||!Object.keys(job.result).length){
+   $('psReviewBody').innerHTML='<div class="psEmpty">Job '+safe(job.status)+'. '+safe(job.error_message||'No result yet.')+'</div>';
+   const serverBox=$('finalVideoServerPreview');if(serverBox)serverBox.innerHTML='<div class="psEmpty">Private video job '+safe(job.status)+'. The preview will appear here when rendering is complete.</div>';
+   window.finalVideoServerReady=false;window.finalVideoServerJobId=id;window.finalVideoServerGuardianPass=false;
+   if($('finalVideoStatus'))$('finalVideoStatus').textContent='Video job '+job.status.replaceAll('_',' ')+'. Refresh after it finishes.';
+   return job;
+  }
   const r=job.result,ai=r.ai||{},audio=Object.values(r.audio||{}),research=r.research||{},sources=Array.isArray(research.sources)?research.sources:[],preview=job.preview_url||(r.cloudinary||{}).secure_url||'',sceneAssets=r.scene_assets||{},rights=r.rights_review||{};
   const sourceHtml=sources.slice(0,8).map(s=>'<li><a href="'+safe(s.url)+'" target="_blank" rel="noopener noreferrer">'+safe(s.title||s.url)+'</a></li>').join('');
   const guardian=r.guardian||{};
@@ -171,6 +177,13 @@
    try{const signed=await invoke(JOB_FN,{action:'preview',job_id:id});const parts=await Promise.all(signed.urls.map(async u=>{const response=await fetch(u);if(!response.ok)throw new Error('Preview chunk download failed.');return response.blob();}));if(previewObjectUrl)URL.revokeObjectURL(previewObjectUrl);previewObjectUrl=URL.createObjectURL(new Blob(parts,{type:'video/mp4'}));persistentPreview=previewObjectUrl;}
    catch(e){persistentPreview='';statusBox('psJobStatus','Private preview could not be loaded: '+(e.message||String(e)),'bad');}
   }
+  const serverPreview=preview||persistentPreview;
+  const serverBox=$('finalVideoServerPreview');
+  if(serverBox)serverBox.innerHTML=serverPreview?'<video class="preview-video" controls playsinline style="display:block;margin-top:10px" src="'+safe(serverPreview)+'"></video>':'<div class="psEmpty">The private video is not playable yet. Check the job status and stored preview artifacts.</div>';
+  window.finalVideoServerReady=!!serverPreview;
+  window.finalVideoServerJobId=id;
+  window.finalVideoServerGuardianPass=String(guardian.verdict||'').toUpperCase()==='PASS';
+  if($('finalVideoStatus'))$('finalVideoStatus').textContent=serverPreview?'Private server preview ready. Watch the complete video before approval.':'Private preview is not available for this job yet.';
   const canRepair=Array.isArray(r.artifact_manifest?.bundle)&&r.artifact_manifest.bundle.length>0;
   const repairOptions=(r.audio&&Object.keys(r.audio).length&&r.scene_assets&&Object.keys(r.scene_assets).length)?'<option value="research">1 · Research</option><option value="script">2 · Script / scene direction</option><option value="guardian">Guardian review</option><option value="images">3 · Images</option><option value="voice">4 · Voiceover</option><option value="video">5 · Video assets</option><option value="render">6 · FFmpeg render / captions</option>':'<option value="research">1 · Research</option><option value="script">2 · Script / scene direction</option><option value="guardian">Guardian review</option>';
   $('psReviewBody').innerHTML='<b>'+safe(r.title||'Video draft')+'</b><p class="psSub">Text AI: '+safe(ai.provider||'unknown')+' / '+safe(ai.model||'')+' · Search: '+safe((research.search_methods||[]).join(', ')||'No live sources')+' · Duration: '+safe(r.total_duration_seconds||'?')+' sec</p>'+guardianHtml+
@@ -182,6 +195,7 @@
    (canRepair?'<div class="psGroup">Supervisor feedback · targeted repair</div><p class="psSub">Choose the stage that needs correction. The worker restores saved assets and reruns that stage plus dependent stages only. No job is published automatically.</p><div class="psField"><label for="psRepairStage">Stage to repair</label><select id="psRepairStage">'+repairOptions+'</select></div><div class="psField"><label for="psRepairFeedback">What should be corrected?</label><textarea id="psRepairFeedback" rows="3" maxlength="3000" placeholder="Write the problem and the change you want…"></textarea></div><div class="psBtns"><button id="psSubmitRepair" class="psBtn" type="button">Queue targeted repair</button></div><div id="psRepairStatus" class="psResult" style="display:none"></div>':'<p class="psSub">Targeted repair will be available for jobs created after private artifact storage is enabled.</p>')+
    '<p class="psSub">Rights review required. Publishing remains disabled.</p>';
   const repairButton=$('psSubmitRepair');if(repairButton)repairButton.addEventListener('click',submitRepair);
+  return job;
  }
  async function init(){
   if(mounted)return;mounted=true;render();
