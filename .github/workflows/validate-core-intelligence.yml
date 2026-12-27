@@ -9,6 +9,7 @@ on:
       - "index.html"
       - "supabase/functions/creator-brain/**"
       - "supabase/functions/creator-ai/**"
+      - "supabase/functions/manage-video-ai-keys/**"
       - "supabase/functions/_shared/**"
       - ".github/workflows/validate-core-intelligence.yml"
   pull_request:
