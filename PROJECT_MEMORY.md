@@ -270,3 +270,77 @@ Before adding another feature, verify the live Creator Autopilot with a signed-i
 - GitHub Pages workflow run: `51973816258`, run #38; queued at the time this note was written. Deployment is not yet confirmed.
 - Tests performed: source anchors checked before edit; GitHub accepted the complete `index.html` update. No signed-in browser visual/functional test has been performed yet.
 - Next checkpoint: wait for Pages deployment success, then open the live site on desktop/mobile and inspect the Overview hero, sidebar, cards, and all existing navigation/actions. Fix any visual overflow or regressions before proceeding.
+
+
+### 2026-12-27 — First-party Core Intelligence foundation (development branch only)
+
+- User clarified that Content Manager itself must have intelligence, not merely act as a dashboard for external AI services. The website must understand natural-language instructions, plan tasks, coordinate specialist agents, retain workspace memory, and use external models as tools.
+- Development branch: `ai-studio-rebuild`, based on the currently verified `main` commit `671f34cfd2708572726541b90527a2c108c32375`. Draft PR #1 is open: https://github.com/mrathoregm/Content-Manager/pull/1. Check the current branch head/compare view for the latest commit count; this handoff file is updated in the same branch. **Not merged and not deployed to GitHub Pages.**
+- Added `assets/js/core-intelligence.js` and loaded it from `index.html` with cache version `v=4`.
+  - Adds a native Content Manager Intelligence panel to Overview, with Hindi/Hinglish free-text input and quick prompts.
+  - Includes local intent/planning fallback, category and duration inference, specialist-agent plan display, serial action execution, and passes prior agent outputs into later steps.
+  - Persists recent conversation turns, last plan, and explicitly stated stable preferences in the existing owner-protected `creator_settings.preferences.core_intelligence` JSON object. No new table or SQL migration.
+  - Uses the existing `creator-ai` actions for execution; it does not claim that a production pack is an MP4 or that a video has been published.
+- Added `supabase/functions/creator-brain/index.ts` and deployed a separate Edge Function `creator-brain`, ACTIVE version 1, JWT verification enabled. A non-deploying GitHub Actions syntax-validation workflow was added at `.github/workflows/validate-core-intelligence.yml`; a validation run has not yet been observed. It authenticates the user, returns a validated JSON intent/plan, and keeps provider keys server-side. It tries the configured `GEMINI_MODEL` / Gemini API (with `gemini-2.5-flash` fallback) and optionally uses `GROQ_API_KEY` with `openai/gpt-oss-120b` as a backup if configured. The existing `creator-ai` function remains unchanged at version 20.
+- No new database tables, RLS policies, or SQL migrations were applied. No Vercel deployment. No GitHub Pages deployment. Main branch and live website remain unchanged.
+- Verification performed: GitHub accepted all branch file commits; Supabase accepted and activated `creator-brain` v1; `list_edge_functions` confirms both `creator-brain` v1 and existing `creator-ai` v20 are ACTIVE. The new function's source bundled successfully after correcting a prompt-string escaping error.
+- **Not yet verified:** signed-in browser call from the new Overview panel, Gemini planner response quality, Groq fallback (requires `GROQ_API_KEY` secret), memory persistence in a real user session, complete sequential workflow, mobile layout, or any MP4 render. Do not call this production-ready until these tests pass.
+- Next checkpoint: create a safe preview path for `ai-studio-rebuild` (without changing the live main Pages deployment), then ask the user to test the new panel on the 8 GB ASUS Chromebook C523 and Samsung Galaxy S23 Plus. After that, improve Gemini/agent orchestration and implement provider connections one at a time.
+- Device correction from user: ASUS Chromebook C523 has **8 GB RAM**, and the user also uses a **Samsung Galaxy S23 Plus**. Test both; do not assume the Chromebook has 4 GB RAM.
+
+
+## 14. Creator Brain — seed-to-fruit operating system (2026-12-27)
+
+### User's expanded requirement
+- Creator Brain should behave like a human creative producer and autonomously manage the complete content lifecycle ("बीज से फल तक"): understand brief, research current web evidence, understand audience, choose original concepts, create truthful title/thumbnail packaging, hook/story/script, production plan, quality review, correction, private draft saving, approved publishing, and post-publication learning.
+- It should understand specialist-agent roles and delegate work to them with previous outputs and clear task contracts.
+- It should detect mistakes, make bounded corrections, and learn stable creator preferences.
+- It should try to maximize the practical potential for discovery/sharing while never guaranteeing virality or inventing metrics.
+- User wants to be asked one thing at a time only when a decision or missing credential is necessary; they will provide updates.
+- User allows the assistant to ask what should/shouldn't be done.
+
+### Changes committed on development branch only
+- Branch: `ai-studio-rebuild`; production `main` and GitHub Pages were not changed.
+- Added `CREATOR_BRAIN_PLAYBOOK.md`: operating doctrine, seed-to-fruit lifecycle, heuristic viral-potential rubric, platform-aware principles, agent contracts, delegation format, self-correction contract, autonomy boundaries and current integration caveats.
+- Updated `supabase/functions/creator-brain/index.ts`: expanded system prompt with Producer/Chief Creator Officer role, end-to-end video workflow, specialist agent contracts, bounded self-correction, honest web research rules, platform principles, viral-potential rubric and approval boundaries.
+- Updated `assets/js/core-intelligence.js`: clearer Creator Producer UI introduction, validates returned action names against an allowlist, persists model-suggested stable memory updates, adds a full seed-to-fruit quick prompt, and explains specialist-agent roles/approval boundaries in the UI.
+- Updated `index.html`: bumped Core Intelligence asset cache version to v5 and AI Connections asset version to v2.
+- Updated `.github/workflows/validate-core-intelligence.yml`: syntax checks now include both Core Intelligence and AI Connections browser scripts; paths include the playbook.
+- AI Connections Hub work from the previous stage remains in this development branch.
+- Recent relevant commits include:
+  - `cec43262b57396125d171c1811fd5fbe97c5e2f1` — playbook
+  - `80211167dedf403e2f8fcddef875cc21221a9697` — Creator Brain prompt doctrine
+  - `2830be2ad3078f56b5a468a11664f49b05bcd2cb` — action allowlist and memory updates
+  - `d893185119d93af5c830067f53ee10de7e28f166` — UI delegation explanation
+  - `9b0f97781acb1472098c0917931e750f5da43f30` — cache version bump
+  - `37356688931e051632d0b749e102c4b39ae5d4a8` — validation workflow paths
+
+### Verified vs not yet verified
+- The new playbook and source changes are committed to `ai-studio-rebuild`; latest verified validation workflow run passed.
+- The deployed Supabase `creator-brain` Edge Function has NOT been updated in production; its new code exists in the branch only.
+- The website frontend has NOT been merged to `main` or deployed to GitHub Pages.
+- No signed-in browser end-to-end test has been run for the new planner prompt, memory updates, delegated execution, or AI Connections.
+- The Creator Brain can currently orchestrate existing actions through the configured `creator-ai` Edge Function. Specialist names are role instructions, not separate AI models/providers unless separately connected and verified.
+- Existing Trend Research currently uses a limited topic-specific Google News RSS sample before Gemini synthesis. This is not a general web crawler, complete search engine, social listening system, or direct social-platform analytics. More web/search integrations must be selected and tested separately.
+- The system prompt defines bounded self-correction and review policy; a fully autonomous code patching agent, automatic quality-driven revision loop, real media rendering, OAuth publishing, and analytics feedback loop are not yet implemented/verified.
+- No paid APIs enabled, no Vercel deployment, no production schema changes, no secrets changed.
+
+
+### General web search layer added to development branch (2026-12-27)
+- Added `supabase/functions/creator-ai/index.ts` to the development branch, sourced from the currently deployed `creator-ai` v20 Edge Function and extended with Tavily general web search.
+- Trend research now attempts Tavily Search in keyless mode (`X-Tavily-Access-Mode: keyless`) when no `TAVILY_API_KEY` secret exists; if a key is present it uses Bearer auth. It keeps the existing Google News RSS fallback, deduplicates URLs, and sends result titles, URLs, dates, snippets and source types to Gemini.
+- Tavily keyless mode is rate-limited and may be unavailable under load. Optional API key can be added later as server-side `TAVILY_API_KEY`; the user has not been asked to add it yet. Official Tavily documentation currently states keyless Search/Extract is available for free with rate limits, and a free account offers 1,000 monthly credits without a credit card.
+- AI Connections Hub now identifies Tavily as the next web-search step after Gemini. Its live research integration has not yet been end-to-end tested.
+- Validation workflow checks both browser JS modules and runs `deno check --no-lock` against both Creator Brain and Creator AI Edge Function source files. Initial type-check found a union-field issue and an EdgeRuntime type declaration gap; both were fixed. GitHub Actions run `52063186787` (commit `d8101606443daaaf4ad9da4652d6e0faaf9d1bdf`) completed successfully: browser syntax and both Edge Function type checks passed.
+- This new Creator AI source is in the branch only; no production Edge Function deployment has occurred.
+
+
+- Additional Tavily refinement: standalone `ideas`, `script`, `production_pack` and `series_plan` tasks now also attempt Tavily general search when no earlier Scout `trend_research` result is included. Full workflows reuse the earlier research context to reduce duplicate search calls. This code is still development-branch-only and needs a signed-in end-to-end run.
+
+
+### Guardian self-correction loop added (2026-12-27)
+- `creator-ai/index.ts`: added `revise_content` action. Guardian `quality_check` now requests structured JSON with PASS / REVISE / AVOID, issue severity, exact fixes, revision brief and evidence gaps. JSON response mode is enabled for quality checks. Creator AI accepts up to 10,000 characters of task context so the previous agent's draft and Guardian report can be handed off.
+- `core-intelligence.js`: downstream agents receive up to 9,000 characters from recent prior outputs. After Guardian returns REVISE with a clear brief, Core Brain runs exactly one `revise_content` task and one second Guardian quality check. Only PASS after the second check counts as a completed quality gate. AVOID, invalid/malformed report, missing revision brief, failed revision/recheck, or second non-PASS stops the workflow as `needs_attention`; it does not publish.
+- `creator-brain/index.ts`: planner is aware of the one-pass Guardian loop and `revise_content` action.
+- Validation: GitHub Actions run `52063640915` (commit `88b4957d35acc5b0f4ebb5288b25353f9af58be2`) completed successfully. Browser JS syntax checks and Deno type checks for both Edge Functions passed.
+- End-to-end behavior still awaits Gemini secret availability and a signed-in browser test. This loop is bounded and does not modify the Content Manager application source code itself.
