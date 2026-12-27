@@ -36,6 +36,10 @@ def main():
         except pipeline.PipelineError:
             pass
 
+        # Caption phrase splitting is local and keeps cues short/readable.
+        phrases = pipeline.caption_phrases("पहला छोटा वाक्य। दूसरा वाक्य बहुत अच्छा है और थोड़ा लंबा है।", max_words=5)
+        assert len(phrases) >= 2 and all(1 <= len(p.split()) <= 5 for p in phrases)
+
         # Azure SSML is a pure local transformation; no paid/free API call is made in CI.
         ssml = pipeline.build_azure_ssml('नमस्ते & welcome <creator>', 'Hindi/Hinglish')
         assert 'hi-IN-MadhurNeural' in ssml
@@ -59,6 +63,8 @@ def main():
         assert output.exists() and output.stat().st_size > 10000
         duration = pipeline.probe_duration(output)
         assert 1.2 <= duration <= 1.8, f"Unexpected output duration: {duration}"
+        metadata = pipeline.validate_final_render(output, 1.5)
+        assert metadata["width"] == 1080 and metadata["height"] == 1920 and metadata["audio_codec"]
         print(f"FFmpeg render smoke test passed: {duration:.3f}s")
 
 
