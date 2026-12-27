@@ -21,6 +21,9 @@ Deno.serve(async(req:Request)=>{
   const base=url.replace(/\\/$/,"");
   const auth=await fetch(base+"/auth/v1/user",{headers:{"apikey":publicKey,"Authorization":"Bearer "+token},signal:AbortSignal.timeout(10000)});
   if(!auth.ok) return json({error:"Your sign-in session is invalid or expired. Please sign in again."},401);
+  const authUser=await auth.json().catch(()=>({}));
+  const ownerId=String(authUser?.id||"");
+  if(!ownerId) return json({error:"Could not verify the signed-in owner."},401);
   let body:any={};
   try{body=await req.json();}catch{return json({error:"Invalid request body."},400);}
   const action=String(body.action||"list");
@@ -29,15 +32,16 @@ Deno.serve(async(req:Request)=>{
   if(action==="save"&&!allowed.has(String(body.provider_id||"").toLowerCase())) return json({error:"Unsupported AI provider."},400);
   if(action==="save"&&typeof body.api_key!=="string") return json({error:"Enter an API key."},400);
   const args=action==="save"?{
+    p_owner_id:ownerId,
     p_provider_id:String(body.provider_id).toLowerCase(),
     p_api_key:body.api_key,
     p_model:typeof body.model==="string"?body.model:null,
     p_priority:Number.isFinite(Number(body.priority))?Number(body.priority):null,
-  }:action==="delete"?{p_provider_id:String(body.provider_id||"").toLowerCase()}:{};
+  }:action==="delete"?{p_owner_id:ownerId,p_provider_id:String(body.provider_id||"").toLowerCase()}:{p_owner_id:ownerId};
   try{
     const response=await fetch(base+"/rest/v1/rpc/"+rpcName,{
       method:"POST",
-      headers:{"apikey":publicKey,"Authorization":"Bearer "+token,"Content-Type":"application/json"},
+      headers:{"apikey":serviceKey,"Authorization":"Bearer "+serviceKey,"Content-Type":"application/json"},
       body:JSON.stringify(args),signal:AbortSignal.timeout(15000),
     });
     const result=await response.json().catch(()=>({}));
