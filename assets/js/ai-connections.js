@@ -94,7 +94,7 @@
           <div class="connFormGrid">
             ${SERVICE_SECRETS.map(item=>'<label>'+escapeHtml(item[1])+'<input class="connInput" id="cmSecret-'+item[0]+'" type="'+item[2]+'" autocomplete="off" placeholder="'+(item[2]==='password'?'Paste key here':'Enter value')+'"><small class="connOptional">'+escapeHtml(item[3])+'</small><button class="btn secondary" type="button" data-save-service="'+item[0]+'">Save securely</button></label>').join('')}
           </div>
-          <div class="connNote">Voiceover Studio also supports Puter sign-in. Edge TTS and gTTS do not require an API key. Hugging Face access and free quotas depend on provider availability.</div>
+          <div class="connNote">Cloudflare FLUX is used by the current image worker only when the free-allocation confirmation is enabled. Pollinations and Hugging Face keys can be stored securely, but their automatic generation adapters are still pending. Voiceover Studio supports Puter sign-in; Edge TTS and gTTS do not require an API key.</div>
           <div id="cmServiceResult" class="connResult" style="display:none"></div>
           <div class="connNote"><b>Saved service credentials</b></div><div id="cmServiceList" class="connProviderList">${renderServiceList()}</div>
         </div>
