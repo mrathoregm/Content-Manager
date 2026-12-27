@@ -162,6 +162,7 @@
  async function runAll(){if(running)return;state.auto=true;renderStudio();for(let i=0;i<5&&state.auto;i++){if(state.steps[i].status==='done')continue;state.active=i;renderStudio();await runStep(i,'');if(state.steps[i].status==='error'){state.auto=false;break}if(i===1&&state.steps[1].status==='review'){state.auto=false;notify('Script ready for your review. Approve it before the Visuals and Audio agents start.');break}}state.auto=false;await persistState();renderStudio()}
  async function createPrivateVideo(){
   if(running)return;
+  let queuedJobId='';
   const c=dbClient(),u=activeUser();if(!c||!u){notify('Sign in first.');return}
   if(!state.steps.every(x=>x.status==='done')){notify('Approve all five workflow stages first.');return}
   const raw=state.steps[1].output||'';
@@ -176,13 +177,13 @@
    state.contentItemId=inserted.data.id;await persistState();
    const brief={topic:title,custom_voiceover_text:spoken,content_item_id:inserted.data.id,language:'Hindi/Hinglish',duration_minutes:1,cta:'Like · Share · Follow',gemini_free_tier_confirmed:!!$('cmAllowGemini')?.checked,cloudflare_free_allocation_confirmed:!!$('cmAllowCloudflare')?.checked,cloudinary_free_plan_confirmed:false,approval_required:true,publish_allowed:false};
    const job=await invoke('video-job-control',{action:'create',brief});
-   state.videoJobId=job.job.id;await persistState();
-   const notes={creator_studio_approved_at:new Date().toISOString(),video_job_id:job.job.id,video_job_status:'queued'};
+   queuedJobId=job.job.id;state.videoJobId=queuedJobId;await persistState();
+   const notes={creator_studio_approved_at:new Date().toISOString(),video_job_id:queuedJobId,video_job_status:'queued'};
    const saved=await c.from('content_items').update({compliance_notes:notes}).eq('id',inserted.data.id).eq('owner_id',u.id);
    if(saved.error)throw saved.error;
    notify('Private video job queued. Images and voice will be generated in parallel after the server Guardian gate. Nothing is published.');
    await window.cmRefresh?.();renderStudio();
-  }catch(error){notify('Could not create private video: '+(error.message||String(error)));state.videoJobId=null;persistState().catch(()=>{});renderStudio()}
+  }catch(error){if(queuedJobId){state.videoJobId=queuedJobId;notify('Job '+queuedJobId+' was queued, but its draft link needs repair: '+(error.message||String(error)));}else notify('Could not create private video: '+(error.message||String(error)));persistState().catch(()=>{});renderStudio()}
  }
  async function checkPrivateVideo(){
   if(!state.videoJobId){notify('No private video job has been created yet.');return}
