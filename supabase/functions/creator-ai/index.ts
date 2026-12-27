@@ -51,7 +51,7 @@ async function runTrendResearchInBackground(args: {
       const relevant = !topicTokens.length || topicTokens.some((word) => title.includes(word));
       const publishedAt = Date.parse(item.published);
       return relevant && (!Number.isFinite(publishedAt) || publishedAt >= freshCutoff);
-    }).slice(0, 8).map((item) => ({ title: item.title, url: item.url, published: item.published, source_type: "news_rss" }));
+    }).slice(0, 8).map((item) => ({ title: item.title, url: item.url, published: item.published, content: "", score: 0, source_type: "news_rss" }));
     // Tavily general web search. Keyless mode is rate-limited; an owner can
     // later add TAVILY_API_KEY as a server-side Supabase Edge Function secret.
     let webSources: Array<{title:string;url:string;published?:string;content?:string;score?:number;source_type:string}> = [];
