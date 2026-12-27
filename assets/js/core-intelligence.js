@@ -228,7 +228,13 @@
             if(finalQualityVerdict==='REVISE'&&String(report.revision_brief||'').trim()){
               addTurn('assistant','Guardian ने सुधार योग्य कमियाँ पकड़ी हैं। मैं एक सीमित automatic revision कर रहा हूँ और फिर दोबारा जाँचूँगा।');
               const repairContext=(topic+'\nPREVIOUS AGENT OUTPUTS:\n'+outputs.slice(-3).map(x=>x.action+': '+String(x.result?.output||'').slice(0,2200)).join('\n')+'\nGUARDIAN REVISION BRIEF:\n'+String(report.revision_brief)+'\nISSUES:\n'+JSON.stringify(report.issues||[])).slice(0,9500);
-              const repaired=await runCreatorAI('revise_content',repairContext);
+              const lastDraftOutput=outputs.filter(x=>!['trend_research','quality_check'].includes(x.action)).slice(-1)[0];
+              const preferredFallback=lastDraftOutput?.result?.provider;
+              let repaired=await runCreatorAI('revise_content',repairContext,preferredFallback?[preferredFallback]:[]);
+              if(!repaired&&preferredFallback){
+                addTurn('assistant','अगले configured AI से सुधार नहीं हो सका; अब उपलब्ध provider chain को दोबारा मौका दे रहा हूँ।');
+                repaired=await runCreatorAI('revise_content',repairContext);
+              }
               if(!repaired){
                 needsAttention=true;
                 addTurn('assistant','स्वतः सुधार पूरा नहीं हो सका। पुराना draft सुरक्षित है; इसे अधूरा मानकर मानव समीक्षा के लिए रोक दिया है।');
