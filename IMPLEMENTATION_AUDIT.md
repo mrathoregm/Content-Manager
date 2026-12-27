@@ -163,3 +163,19 @@ No social-platform keys are requested at this stage.
 - Supabase Edge Functions `video-job-control` and `video-runner-bridge` are ACTIVE version 3.
 - GitHub Pages deployment run #82 succeeded.
 - No music file, AI generation, or external provider API test was run. The new BGM upload flow is code/infra deployed but awaits the owner's first real upload test.
+
+
+### Final no-new-key implementation pass — 2026-12-27
+
+- **PR #14 merged:** Review panel now lists each scene's visual source, license, creator/artist attribution and source page, plus voice/stock rights warnings, owner BGM status and persistent-storage sizes.
+- **GitHub Pages deployment #84 succeeded** for the asset-review panel.
+- **Current remaining Partial list (before social-platform work):**
+  1. **Research:** stronger source freshness/relevance scoring, clustering and ranking; current DuckDuckGo works without a key, Tavily/Serper remain optional.
+  2. **Images:** improve no-key Commons/title-card selection, crop/subject framing and fallback quality; Cloudflare FLUX remains optional and allocation-gated.
+  3. **Video assets:** stronger clip relevance/quality validation and better no-key still fallback; Pexels/Pixabay need keys. No hosted AI-video service is wired as a guaranteed free option.
+  4. **Render polish:** transition presets, more caption layout controls and final safe-area/legibility checks. Phrase captions, audio loudness normalization, MP4 stream/dimension/duration validation and owner BGM upload are now implemented.
+  5. **Storage lifecycle:** owner-controlled deletion/retention, quota warnings and safe cleanup of old bundles/previews. Persistent private storage and signed previews are implemented; storage usage remains subject to the Supabase plan allowance.
+  6. **Supervisor UX:** repair history, per-stage before/after comparison and richer diagnostics. Stage-specific repair itself is implemented.
+- **Still Not Implemented and deliberately postponed:** YouTube/Instagram/Facebook OAuth and publishing; connected-account analytics; platform comments retrieval, sentiment summaries and reply workflows; publish-confirmed asset cleanup. These stay for the final platform stage as instructed.
+- No new API key is needed for phrase captions, loudness normalization, MP4 validation, private artifact storage, targeted repair, owner-supplied BGM upload, or asset-license inspection.
+- **No live provider generation or BGM upload has been run.** CI/offline FFmpeg tests pass; first end-to-end owner test remains pending.
