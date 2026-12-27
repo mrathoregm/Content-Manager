@@ -1,0 +1,49 @@
+from pathlib import Path
+import subprocess
+import tempfile
+import sys
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import pipeline
+
+
+def main():
+    with tempfile.TemporaryDirectory(prefix="cm-video-smoke-") as tmp:
+        work = Path(tmp)
+        image = work / "still.jpg"
+        from PIL import Image, ImageDraw
+        frame = Image.new("RGB", (720, 1280), (24, 34, 58))
+        ImageDraw.Draw(frame).text((80, 500), "PIPELINE SMOKE TEST", fill="white")
+        frame.save(image, quality=90)
+
+        voice = work / "voice.wav"
+        subprocess.run([
+            "ffmpeg", "-y", "-f", "lavfi", "-i",
+            "sine=frequency=440:duration=1.5", "-ar", "48000", "-ac", "2",
+            "-c:a", "pcm_s16le", str(voice)
+        ], check=True, capture_output=True)
+
+        scenes = [{
+            "scene_id": "scene_01",
+            "voiceover_text": "This is a local render test.",
+            "visual_type": "image",
+            "visual_prompt": "Original test frame",
+            "meme_overlay_keyword": "SMOKE TEST",
+            "bgm_mood": "none",
+        }]
+        assets = {"scene_01": {"local_path": str(image)}}
+        audio = {"scene_01": {"path": str(voice), "duration_seconds": 1.5}}
+        output = pipeline.render_final(
+            scenes, assets, audio,
+            {"social_handle": "creator_test", "cta": "Like • Share • Follow"},
+            work,
+        )
+        assert output.exists() and output.stat().st_size > 10000
+        duration = pipeline.probe_duration(output)
+        assert 1.2 <= duration <= 1.8, f"Unexpected output duration: {duration}"
+        print(f"FFmpeg render smoke test passed: {duration:.3f}s")
+
+
+if __name__ == "__main__":
+    main()
