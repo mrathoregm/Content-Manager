@@ -24,6 +24,11 @@ def main():
             "-c:a", "pcm_s16le", str(voice)
         ], check=True, capture_output=True)
 
+        # Azure SSML is a pure local transformation; no paid/free API call is made in CI.
+        ssml = pipeline.build_azure_ssml('नमस्ते & welcome <creator>', 'Hindi/Hinglish')
+        assert 'hi-IN-MadhurNeural' in ssml
+        assert '&amp;' in ssml and '&lt;creator&gt;' in ssml
+
         scenes = [{
             "scene_id": "scene_01",
             "voiceover_text": "This is a local render test.",
