@@ -140,10 +140,11 @@
   const cards=[...TEXT_PROVIDERS.map(([id,label,model])=>({id,label,kind:'text',model})),...SERVICE.map(([id,label,category])=>({id,label,kind:'service',category}))];
   root.innerHTML='<div class="cm-shell-card"><div class="cm-toolbar"><span class="cm-tag">Supabase Vault</span><span class="cm-tag">RLS Enabled</span><span class="cm-tag">No Local Storage</span><span class="cm-tag" title="Secrets stay encrypted in Supabase Vault. Only masked metadata is returned to this browser.">ⓘ</span></div></div><div class="cm-vault-grid">'+cards.map(item=>{
    const saved=providerRows.find(x=>x.provider_id===item.id)||serviceRows.find(x=>(x.provider_id||x.secret_name)===item.id);
-   return '<div class="cm-vault-card" data-provider="'+esc(item.id)+'"><h3>'+esc(item.label)+'</h3><small>'+esc(item.category||'Text generation')+' · '+(saved?'Saved · '+esc(saved.masked_key||'••••••••'):'Not configured')+'</small><input type="password" autocomplete="new-password" id="cm-key-'+esc(item.id)+'" placeholder="'+(saved?.masked_key||'••••••••••••')+'"><div class="cm-vault-actions"><button class="miniBtn" data-show="'+esc(item.id)+'">Show</button><button class="miniBtn" data-test="'+esc(item.id)+'">Test Connection</button><button class="btn" data-save="'+esc(item.id)+'">Save to Cloud</button></div><div class="cm-vault-status" id="cm-vault-status-'+esc(item.id)+'"></div></div>';
+   return '<div class="cm-vault-card" data-provider="'+esc(item.id)+'"><h3>'+esc(item.label)+'</h3><small>'+esc(item.category||'Text generation')+' · '+(saved?'Saved · '+esc(saved.masked_key||'••••••••'):'Not configured')+'</small><input type="password" autocomplete="new-password" id="cm-key-'+esc(item.id)+'" placeholder="'+(saved?.masked_key||'••••••••••••')+'"><div class="cm-vault-actions"><button class="miniBtn" data-show="'+esc(item.id)+'">Show</button><button class="miniBtn" data-test="'+esc(item.id)+'">Test Connection</button><button class="btn" data-save="'+esc(item.id)+'">Save to Cloud</button><button class="miniBtn" data-remove="'+esc(item.id)+'">Remove</button></div><div class="cm-vault-status" id="cm-vault-status-'+esc(item.id)+'"></div></div>';
   }).join('')+'</div><div class="cm-shell-card" style="margin-top:12px"><h3 style="font-size:12px;margin:0 0 6px">Puter</h3><small class="muted">Puter uses its own sign-in flow, not a static API key.</small><div class="cm-vault-actions"><button class="miniBtn" id="cmPuterConnect">Connect Puter</button></div></div>';
   root.querySelectorAll('[data-show]').forEach(b=>b.onclick=()=>{const i=$('cm-key-'+b.dataset.show);i.type=i.type==='password'?'text':'password';b.textContent=i.type==='password'?'Show':'Hide'});
   root.querySelectorAll('[data-save]').forEach(b=>b.onclick=()=>saveKey(b.dataset.save,b.closest('.cm-vault-card')));
+  root.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>removeKey(b.dataset.remove));
   root.querySelectorAll('[data-test]').forEach(b=>b.onclick=()=>testKey(b.dataset.test,b.closest('.cm-vault-card')));
   $('cmPuterConnect').onclick=async()=>{try{if(!window.puter?.auth?.signIn)throw new Error('Puter sign-in is not available in this browser.');await window.puter.auth.signIn();notify('Puter sign-in completed')}catch(e){notify(e.message||'Puter sign-in failed')}};
  }
@@ -155,6 +156,15 @@
    else await invoke('manage-video-pipeline-secrets',{action:'save',secret_name:id,secret_value:value});
    input.value='';status.textContent='Saved securely';await loadVault();
   }catch(e){status.textContent='Save failed: '+(e.message||'Try again')}
+ }
+ async function removeKey(id){
+  if(!confirm('Remove this saved credential from Supabase Vault?'))return;
+  const isText=TEXT_PROVIDERS.some(x=>x[0]===id),status=$('cm-vault-status-'+id);
+  try{
+   if(isText)await invoke('manage-video-ai-keys',{action:'delete',provider_id:id});
+   else await invoke('manage-video-pipeline-secrets',{action:'delete',secret_name:id});
+   status.textContent='Removed';await loadVault();
+  }catch(e){status.textContent='Remove failed: '+(e.message||'Try again')}
  }
  async function testKey(id,card){
   const status=$('cm-vault-status-'+id),input=$('cm-key-'+id),key=input?.value?.trim()||'';
