@@ -4,6 +4,24 @@
   const pairs = [
     ["AI Video Studio","आपका AI वीडियो स्टूडियो"],
 
+    ["Language","भाषा"],
+    ["Image generation","Image generation"],
+    ["Video generation","Video generation"],
+    ["Voice generation","Voice generation"],
+    ["Web research","Web research"],
+    ["Active worker option","Worker में उपलब्ध"],
+    ["Credential slot added; automatic adapter pending","Credential field जोड़ा गया; automatic adapter बाकी"],
+    ["Automatic API generation adapter pending","Automatic API adapter बाकी"],
+    ["Current embed/manual workflow","मौजूदा embed/manual workflow"],
+    ["Optional API credentials","Optional API credentials"],
+    ["Keyless search fallback remains available","Keyless search fallback उपलब्ध है"],
+    ["Priority (1 = first)","Priority (1 = सबसे पहले)"],
+    ["API Key","API Key"],
+    ["Model IDs","Model IDs"],
+    ["Save securely","सुरक्षित सेव करें"],
+    ["Remove","हटाएँ"],
+
+
     ["हिन्दी","Hindi"],
     ["AI video generator नीचे खुलता है। Free external generator को इस website से remotely start या उसकी generated file को अपने-आप save करना अभी संभव नहीं है।","The AI video generator opens below. The current free external generator cannot yet be started remotely or have its generated file saved automatically by this website."],
     ["Production packs now include exact meme insertion moments and a soundtrack cue sheet: when music lowers under speech, rises in gaps, fades, stops or switches tracks. यह edit decision sheet है। वास्तविक video file में meme/audio mix करने के लिए rendering engine integration अभी बाकी है।","Production packs include exact meme insertion moments and a soundtrack cue sheet covering music ducking under speech, rises in gaps, fades, stops and track changes. This is an edit decision sheet; rendering-engine integration is still required to mix memes and audio into the final video file."],
