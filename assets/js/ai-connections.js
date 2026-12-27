@@ -190,7 +190,7 @@
       try{await persist();}catch(saveError){console.warn('Could not persist test status:',saveError);}
       result.className='connResult bad';
       result.textContent=message.includes('missing_keys')||message.toLowerCase().includes('no ai provider')||message.toLowerCase().includes('could not reach a configured')
-        ?'Gemini key अभी Supabase Edge Function Secrets में उपलब्ध नहीं मिली। कृपया GEMINI_API_KEY नाम और सही value जाँचें, फिर इसी बटन से दोबारा test करें।\n\nतकनीकी विवरण: '+message
+        ?'कोई saved AI provider उपलब्ध नहीं मिला। पहले इसी पेज पर API key सेव करें; फिर बाद में Manager Queue test करें।\n\nतकनीकी विवरण: '+message
         :'Test सफल नहीं हुआ। Gemini अभी connected नहीं माना जाएगा।\n\nतकनीकी विवरण: '+message;
     }finally{busy=false;const button=$('cmTestGemini');if(button){button.disabled=false;button.textContent='Test Manager Queue';}}
   }
