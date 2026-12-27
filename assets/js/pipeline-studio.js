@@ -73,6 +73,8 @@
   html+='<label class="psCheck"><input id="psGeminiFree" type="checkbox"> I confirm my Gemini API project is on the no-billing free tier.</label>';
   html+='<label class="psCheck"><input id="psCloudinaryFree" type="checkbox"> I confirm my Cloudinary account is on the free plan and accept preview quota usage.</label>';
   html+='<label class="psCheck"><input id="psCloudflareFree" type="checkbox"> I confirm my Cloudflare Workers AI allocation is free and enable optional image fallback.</label>';
+  html+='<div class="psField"><label for="psBgmFile">Optional background music (owner-supplied)</label><input id="psBgmFile" type="file" accept=".mp3,.wav,.m4a,.aac,.ogg,.webm,audio/*"><span class="psHint">MP3, WAV, M4A, AAC, OGG or WEBM · max 50 MB · uploaded to your private storage.</span></div>';
+  html+='<label class="psCheck"><input id="psBgmLicense" type="checkbox"> I own this music or have permission to use it in this video, including commercial use if applicable.</label>';
   html+='<div class="psBtns"><button id="psCreateJob" class="psBtn" type="button">✦ Create Video Job</button><button id="psRefreshJobs" class="psBtn secondary" type="button">Refresh jobs</button></div>';
   html+='<div id="psJobStatus" class="psResult" style="display:none"></div><div class="psGroup">Recent jobs</div><div id="psJobs"><div class="psEmpty">Loading jobs…</div></div></div>';
   html+='<div class="psCard"><div class="psHead"><div><div class="eyebrow">STAGE 7 · OWNER REVIEW</div><h3>Preview & Supervisor Review</h3></div><span id="psReviewStatus" class="pill">No job selected</span></div><div id="psReviewBody" class="psEmpty">Select a completed job to inspect its script, research sources, voice provider and hosted preview.</div></div>';
