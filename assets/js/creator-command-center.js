@@ -205,6 +205,7 @@
   const status=$('cm-vault-status-'+id),textProvider=TEXT_PROVIDERS.find(x=>x[0]===id);
   if(textProvider){
    if($('cm-key-'+id)?.value?.trim()){status.textContent='Save key before testing';return}
+   if(!confirm('This connection test sends a small AI request and may consume provider quota or paid credits. Continue?')){status.textContent='Test cancelled';return}
    status.textContent='Testing · small token request…';
    const excluded=TEXT_PROVIDERS.map(x=>x[0]).filter(x=>x!==id);
    try{const out=await executeAI('quality_check','Return only the exact text CONNECTION_OK. This is a minimal connectivity check.',excluded);status.textContent=out?'Connected':'No response';}
@@ -220,6 +221,7 @@
   else if(id==='cloudinary'){secretName=values.cloudinary_api_key?'cloudinary_api_key':'cloudinary_api_secret';secretValue=values[secretName]}
   else{secretName=group.fields[0].id;secretValue=values[secretName]}
   if(!secretValue){status.textContent='Re-enter key to test';return}
+  if(!confirm('This provider test may use free quota or paid credits. Continue?')){status.textContent='Test cancelled';return}
   const body={action:'test',secret_name:secretName,secret_value:secretValue,region:values.azure_speech_region,account_id:values.cloudflare_account_id,cloud_name:values.cloudinary_cloud_name,api_key:values.cloudinary_api_key,api_secret:values.cloudinary_api_secret};
   try{
    status.textContent='Testing securely…';
