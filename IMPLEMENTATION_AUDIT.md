@@ -103,3 +103,53 @@ Content-Manager/
 - Validate Video Pipeline workflow run #14 succeeded, including Node syntax, Python syntax, dependency install, FFmpeg/ffprobe, offline FFmpeg render smoke test and Deno type checks.
 - GitHub Pages deployment run #77 succeeded for the same main commit.
 - This verifies deployment and offline pipeline mechanics only. It does not verify live external provider accounts, actual TTS, real stock downloads, Cloudinary upload, social OAuth, publishing or analytics.
+
+
+---
+
+## Live implementation update — 2026-12-27 (after PR #11)
+
+This section supersedes the earlier Smart Repair / persistent storage status above.
+
+### Newly implemented
+- **Private persistent artifacts:** Supabase Storage bucket `video-pipeline-assets` is private. Worker uploads 8 MiB chunks through short-lived signed upload URLs issued by the OIDC-protected bridge. Bucket object limit is 50 MiB per chunk; no service-role key is sent to the browser or runner.
+- **Persistent preview:** final MP4 is stored as chunks and the signed preview URLs are generated on demand for the authenticated owner. Cloudinary remains optional.
+- **Supervisor feedback:** owner can submit feedback, select the affected stage, and queue a repair job. Feedback is recorded in `video_pipeline_feedback`.
+- **Targeted repair worker:** supports Research, Script, Guardian, Images, Voice, Video assets and FFmpeg Render. It restores the saved job bundle, reruns the selected stage and its dependent stages, and reuses unaffected assets.
+- **Guardian-held drafts:** script/research state is saved even when Guardian blocks media generation, allowing Script/Guardian repair without generating media.
+- **Deployment:** PR #11 merged as `7584742ef422a667352c7b6a7ff24d1ab614ea53`; GitHub Pages deployment run #79 succeeded. Supabase migration `20261227114254_video_pipeline_artifacts_and_feedback` applied. `video-runner-bridge` and `video-job-control` are ACTIVE version 2.
+- **CI:** Validate Video Pipeline run #19 succeeded, including JS syntax, Python syntax, dependencies, FFmpeg/ffprobe, offline render smoke test and Deno type checks.
+- **Verification boundary:** no real video job, provider API, media upload or repair cycle has been run. Smart Repair is implemented and deployed, but its first end-to-end run remains unverified until an owner-authorized test job is created.
+
+### Remaining Partial features — implementation backlog before social integrations
+
+| Stage | Partial feature | Work that can still be completed without a new external API key | Key / external dependency when needed |
+|---|---|---|---|
+| 1 Research | Trend research coverage and ranking | Better deduplication, freshness scoring, source quality labels, topic clustering, and a reusable research brief | Tavily or Serper for stronger search coverage; current DuckDuckGo fallback remains |
+| 3 Images | Image creation / sourcing | Improve original title-card graphics, image sizing, crop safety and per-scene fallback handling | Cloudflare Workers AI key/account for optional FLUX; Commons remains no-key fallback |
+| 5 Video | Video asset coverage | Better scene-to-asset matching, local still/video fallback, aspect-ratio checks and clip validation | Pexels and/or Pixabay keys for stock-video search; hosted AI video is not wired and is not assumed free |
+| 6 Render | Captions, BGM and polish | Better phrase-level caption timing, layout controls, transition presets, safe-area checks, audio normalization and user-supplied licensed BGM upload | No API key for local FFmpeg processing; a music file must be supplied by the owner with rights confirmed |
+| 6 Storage | Retention and cleanup | Add owner controls for retention, delete old bundles/previews and storage quota warnings | Supabase Storage quota applies; Cloudinary is optional and consumes its plan credits |
+| 7 Preview | Review and asset inspection | Add downloadable source/asset manifest, per-scene asset inspection and repair history | No new API key for UI/metadata work |
+| 7 Supervisor | Better diagnostics | Add repair history, stage diff and validation report improvements | Existing configured text provider (Groq/OpenRouter/Gemini) for AI diagnosis; no new platform key |
+
+### Not implemented / intentionally deferred until the final social-platform stage
+
+- YouTube OAuth, channel connection, upload, scheduling, publish verification and token refresh.
+- Instagram / Facebook OAuth, professional account connection, media publishing and publish verification.
+- Platform analytics collection, audience metrics, comments retrieval, sentiment summaries and reply drafts tied to connected accounts.
+- Verified-publish-triggered cleanup of hosted media.
+
+These are intentionally deferred per owner instruction. No YouTube, Instagram or Facebook work is to begin until the rest of the creator app and media pipeline are complete.
+
+### Current API/key checklist (not requested to add yet)
+
+Already supported by the secure in-app Vault manager:
+- Text AI: Groq, OpenRouter, Gemini (ordered fallback; Gemini only with no-billing free-tier confirmation).
+- Research: Tavily, Serper (optional; DuckDuckGo fallback works without a key).
+- Image: Cloudflare account ID + Workers AI token (optional; requires explicit free-allocation confirmation).
+- Voice: Azure Speech key + region (optional fallback; Edge TTS and gTTS remain available).
+- Stock video: Pexels, Pixabay (optional).
+- Cloudinary cloud name + API key + API secret (optional; free-plan usage confirmation required).
+
+No social-platform keys are requested at this stage.
