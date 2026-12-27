@@ -49,7 +49,7 @@
  function client(){try{return typeof db!=='undefined'?db:window.db||null}catch(_){return window.db||null}}
  function activeUser(){try{return typeof user!=='undefined'?user:window.user||null}catch(_){return window.user||null}}
  async function invoke(fn,body){
-  const c=client();if(!c||!activeUser())throw new Error('पहले Content Manager में sign in करें।');
+  const c=client();if(!c||!activeUser())throw new Error('Sign in to your Content Manager workspace first.');
   const r=await c.functions.invoke(fn,{body});if(r.error)throw r.error;if(r.data?.error)throw new Error(r.data.error);return r.data;
  }
  function render(){
@@ -69,7 +69,7 @@
   html+='<div id="cmVoiceoverStudio"></div>';
   html+='<div class="psCard"><div class="psHead"><div><div class="eyebrow">STAGES 1–6 · EXPLICIT RUN</div><h3>Video Automation Job</h3></div><span class="pill">Human review required</span></div>';
   html+='<p class="psSub">A job runs only after you press Create Video Job. Voiceover is generated and measured before video assets are assembled. Publishing remains disabled.</p>';
-  html+='<div class="psGrid"><div class="psField"><label for="psTopic">Topic / video idea</label><input id="psTopic" maxlength="500" placeholder="उदाहरण: हरियाणवी परिवार की मजेदार कहानी"></div>';
+  html+='<div class="psGrid"><div class="psField"><label for="psTopic">Topic / video idea</label><input id="psTopic" maxlength="500" placeholder="Example: A funny story about a Haryanvi family"></div>';
   html+='<div class="psField"><label for="psLanguage">Voice language</label><select id="psLanguage"><option>Hindi/Hinglish</option><option>Hindi</option><option>English (India)</option></select></div>';
   html+='<div class="psField"><label for="psDuration">Target length</label><select id="psDuration"><option value="1">1 minute</option><option value="3" selected>3 minutes</option><option value="5">5 minutes</option><option value="8">8 minutes</option><option value="10">10 minutes</option></select></div>';
   html+='<div class="psField"><label for="psHandle">Social handle watermark</label><input id="psHandle" maxlength="80" placeholder="@yourhandle"></div></div>';
@@ -98,7 +98,7 @@
   box.querySelectorAll('[data-remove-secret]').forEach(b=>b.addEventListener('click',()=>removeSecret(b.dataset.removeSecret)));
  }
  async function saveSecret(name,button){
-  const input=$('ps-'+name),value=input?.value?.trim()||'';if(!value){statusBox('psSecretStatus','पहले key/value डालें।','bad');return;}
+  const input=$('ps-'+name),value=input?.value?.trim()||'';if(!value){statusBox('psSecretStatus','Enter a key or value first.','bad');return;}
   button.disabled=true;button.textContent='Saving securely…';
   try{await invoke(SECRET_FN,{action:'save',secret_name:name,secret_value:value});input.value='';statusBox('psSecretStatus','Saved '+name+' securely in Supabase Vault. No provider test was run.','ok');await refreshSecrets();}
   catch(e){statusBox('psSecretStatus','Save failed: '+(e.message||String(e)),'bad');}
@@ -110,7 +110,7 @@
   catch(e){statusBox('psSecretStatus','Remove failed: '+(e.message||String(e)),'bad');}
  }
  async function createJob(){
-  if(loading)return;const topic=$('psTopic').value.trim();if(!topic){statusBox('psJobStatus','पहले video topic लिखें।','bad');return;}
+  if(loading)return;const topic=$('psTopic').value.trim();if(!topic){statusBox('psJobStatus','Enter a video topic first.','bad');return;}
   const brief={topic,language:$('psLanguage').value,duration_minutes:Number($('psDuration').value),
    social_handle:$('psHandle').value.trim().replace(/^@/,''),cta:'Like • Share • Subscribe / Follow',
    gemini_free_tier_confirmed:$('psGeminiFree').checked,cloudinary_free_plan_confirmed:$('psCloudinaryFree').checked,
@@ -119,8 +119,8 @@
   const voiceAsset=await window.ContentManagerVoiceoverStudio?.getReadyAsset?.().catch(e=>{statusBox('psJobStatus','Voiceover export failed: '+(e.message||String(e)),'bad');return null;});
   if(window.ContentManagerVoiceoverStudio?.hasReady?.()&&!voiceAsset){statusBox('psJobStatus','Selected voiceover could not be prepared. Regenerate it or untick Use this voiceover.','bad');return;}
   if(voiceAsset){brief.custom_voiceover_text=voiceAsset.text;brief.voiceover_provider=voiceAsset.provider;brief.voiceover_voice=voiceAsset.voice;brief.voiceover_speed=voiceAsset.speed;}
-  if(bgmFile&&!$('psBgmLicense').checked){statusBox('psJobStatus','BGM जोड़ने के लिए पहले usage-rights confirmation tick करें।','bad');return;}
-  if(bgmFile&&bgmFile.size>50*1024*1024){statusBox('psJobStatus','BGM file 50 MB से बड़ी है।','bad');return;}
+  if(bgmFile&&!$('psBgmLicense').checked){statusBox('psJobStatus','Confirm that you have the rights to use this background music before attaching it.','bad');return;}
+  if(bgmFile&&bgmFile.size>50*1024*1024){statusBox('psJobStatus','The background music file exceeds 50 MB.','bad');return;}
   loading=true;$('psCreateJob').disabled=true;statusBox('psJobStatus','Creating your private video job…');
   try{
    if(voiceAsset){
