@@ -58,7 +58,7 @@
  async function generate(){
   if(busy)return;
   const text=$('vText')?.value?.trim()||'';
-  if(!text){status('पहले अपना voiceover script लिखें।','bad');return;}
+  if(!text){status('पहले अपना voiceover script लिखें।','bad');return;}\n  if(!$('vRightsConfirm')?.checked){status('Generate करने से पहले script-rights confirmation tick करें।','bad');return;}
   if(text.length>3000){status('Puter TTS की सीमा 3,000 characters है। Script छोटा करें या अलग clips बनाएँ।','bad');return;}
   if(!window.puter?.ai?.txt2speech){status('Puter.js अभी load नहीं हुआ। Internet connection जाँचें और Retry करें।','bad');return;}
   setBusy(true);status('Voice generate हो रही है… Puter sign-in माँगे तो अनुमति दें।');
@@ -134,5 +134,5 @@
   $('vMood').addEventListener('change',()=>{if(ready)status('Mood changed. Generate again to apply the new delivery style.');});
   loadVoices();
  }
- window.ContentManagerVoiceoverStudio={mount,getReadyAsset,hasReady:()=>Boolean(ready),clear:()=>{ready=null;if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl='';}};
+ window.ContentManagerVoiceoverStudio={mount,getReadyAsset,hasReady:()=>Boolean(ready&&$('vUseNextJob')?.checked),clear:()=>{ready=null;if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl='';}};
 })();
