@@ -336,3 +336,11 @@ Before adding another feature, verify the live Creator Autopilot with a signed-i
 
 
 - Additional Tavily refinement: standalone `ideas`, `script`, `production_pack` and `series_plan` tasks now also attempt Tavily general search when no earlier Scout `trend_research` result is included. Full workflows reuse the earlier research context to reduce duplicate search calls. This code is still development-branch-only and needs a signed-in end-to-end run.
+
+
+### Guardian self-correction loop added (2026-12-27)
+- `creator-ai/index.ts`: added `revise_content` action. Guardian `quality_check` now requests structured JSON with PASS / REVISE / AVOID, issue severity, exact fixes, revision brief and evidence gaps. JSON response mode is enabled for quality checks. Creator AI accepts up to 10,000 characters of task context so the previous agent's draft and Guardian report can be handed off.
+- `core-intelligence.js`: downstream agents receive up to 9,000 characters from recent prior outputs. After Guardian returns REVISE with a clear brief, Core Brain runs exactly one `revise_content` task and one second Guardian quality check. Only PASS after the second check counts as a completed quality gate. AVOID, invalid/malformed report, missing revision brief, failed revision/recheck, or second non-PASS stops the workflow as `needs_attention`; it does not publish.
+- `creator-brain/index.ts`: planner is aware of the one-pass Guardian loop and `revise_content` action.
+- Validation: GitHub Actions run `52063640915` (commit `88b4957d35acc5b0f4ebb5288b25353f9af58be2`) completed successfully. Browser JS syntax checks and Deno type checks for both Edge Functions passed.
+- End-to-end behavior still awaits Gemini secret availability and a signed-in browser test. This loop is bounded and does not modify the Content Manager application source code itself.
