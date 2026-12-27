@@ -71,7 +71,7 @@
    </article>
    <div class="cm-shell-card" style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap"><span class="muted" style="font-size:10px">Progress · ${Math.round(state.steps.filter(x=>x.status==='done').length/5*100)}%</span><span class="cm-tag">${state.auto?'Auto-Pilot Active':'Manual Review'}</span></div>`;
   if($('cmAutoRunAll'))$('cmAutoRunAll').disabled=running;
-  $('cmPipelineTopic').addEventListener('change',e=>{state.topic=e.target.value;persistState().catch(err=>notify(err.message))});
+  $('cmPipelineTopic').addEventListener('change',e=>{const next=e.target.value.trim();if(next!==state.topic){state.topic=next;state.active=0;state.steps.forEach(step=>{if(step.output){step.status='stale';step.approvedAt=null}});setTimeout(renderStudio,0)}persistState().catch(err=>notify(err.message))});
   root.querySelectorAll('[data-step-index]').forEach(b=>b.addEventListener('click',()=>{state.active=Number(b.dataset.stepIndex);renderStudio();persistState().catch(()=>{})}));
   $('cmToggleEdit').onclick=()=>{active.edit=!active.edit;renderStudio()};
   $('cmSaveEdit')?.addEventListener('click',async()=>{active.output=$('cmManualText').value;active.edit=false;active.status='review';active.approvedAt=null;active.updatedAt=new Date().toISOString();markDownstreamStale(state.active);await persistState();renderStudio();notify('Saved')});
