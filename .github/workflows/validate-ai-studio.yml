@@ -2,7 +2,7 @@ name: Validate AI Studio UI and provider runtime
 
 on:
   push:
-    branches: [professional-ai-studio-ui]
+    branches: [professional-ai-studio-ui, main]
     paths:
       - "index.html"
       - "assets/js/**"
