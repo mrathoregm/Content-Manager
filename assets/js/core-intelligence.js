@@ -159,7 +159,9 @@
       for(let i=0;i<actions.length;i++){
         const action=actions[i];
         el('cmBrainState').textContent='● '+(i+1)+'/'+actions.length+' '+action.replace('_',' ');
-        const result=await runCreatorAI(action,topic+'\nCreator Brain plan: '+JSON.stringify(plan));
+        const priorContext=outputs.map(item=>item.action+': '+String(item.result?.output||'').slice(0,420)).join('\n');
+        const stepTopic=(topic+'\nCreator Brain plan: '+JSON.stringify(plan)+'\nPrevious workflow output: '+priorContext).slice(0,1750);
+        const result=await runCreatorAI(action,stepTopic);
         if(!result)throw new Error('The '+action+' step did not return a successful result. Check the existing AI agent output and retry.');
         outputs.push({action,result});
         const raw=typeof result.output==='string'?result.output:JSON.stringify(result.output||result);
