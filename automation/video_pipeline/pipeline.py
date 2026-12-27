@@ -662,6 +662,26 @@ def save_pipeline_state(workdir:Path,scenes:list[dict[str,str]],research:dict[st
     (workdir/"pipeline_state.json").write_text(json.dumps(state,ensure_ascii=False),encoding="utf-8")
 
 
+
+def prepare_owner_bgm(brief:dict[str,Any],job_id:str,workdir:Path,token:str)->None:
+    storage_path=str(brief.get("licensed_bgm_path") or "").strip()
+    if not storage_path or not brief.get("bgm_license_verified"):return
+    suffix=Path(storage_path).suffix.lower()
+    if suffix not in (".mp3",".wav",".m4a",".aac",".ogg",".webm"):raise PipelineError("Owner BGM format is not supported.")
+    destination=workdir/("owner_bgm"+suffix)
+    if not destination.exists():
+        signed=bridge_call(token,{"action":"user_asset_download_url","job_id":job_id,"path":storage_path})
+        response=HTTP.get(str(signed.get("download_url","")),stream=True,timeout=(15,90));response.raise_for_status()
+        size=0
+        with destination.open("wb") as output:
+            for chunk in response.iter_content(262144):
+                if not chunk:continue
+                size+=len(chunk)
+                if size>50*1024*1024:raise PipelineError("Owner BGM file exceeds the 50 MiB limit.")
+                output.write(chunk)
+        if size<1000:raise PipelineError("Owner BGM upload is empty or invalid.")
+    brief["licensed_bgm_path"]=str(destination)
+
 def run_job(job:dict[str,Any],credentials:dict[str,Any],token:str)->None:
     job_id=str(job["id"]);brief=job.get("brief") if isinstance(job.get("brief"),dict) else {}
     providers=credentials.get("ai_providers",[]);secrets=credentials.get("pipeline",{})
@@ -723,6 +743,7 @@ def run_job(job:dict[str,Any],credentials:dict[str,Any],token:str)->None:
             audio=generate_voiceovers(scenes,workdir,str(brief.get("language") or "Hindi/Hinglish"),secrets)
             assets=prepare_video_assets(scenes,images,secrets,workdir)
         durations={sid:item["duration_seconds"] for sid,item in audio.items()}
+        prepare_owner_bgm(brief,job_id,workdir,token)
         final=render_final(scenes,assets,audio,brief,workdir)
         save_pipeline_state(workdir,scenes,research,ai_meta,guardian,audio,assets)
         manifest=persist_artifacts(workdir,final,job_id,token)
