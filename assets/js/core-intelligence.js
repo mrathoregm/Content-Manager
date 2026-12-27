@@ -46,11 +46,11 @@
     const section=document.createElement('section');section.id='cmBrain';section.setAttribute('aria-label','Content Manager Core Intelligence');
     section.innerHTML=`
       <div class="brainHead">
-        <div class="brainIdentity"><div class="brainOrb">✦</div><div><h3>Content Manager Intelligence</h3><div class="brainSub">YOUR OWN CREATOR BRAIN · MEMORY · PLANNING · AGENT CONTROL</div></div></div>
+        <div class="brainIdentity"><div class="brainOrb">✦</div><div><h3>Content Manager Intelligence</h3><div class="brainSub">VIDEO-ONLY MANAGER · SEQUENTIAL AI ROUTING · QUALITY CONTROL</div></div></div>
         <span class="brainState" id="cmBrainState">● Ready</span>
       </div>
       <div class="brainBody">
-        <p class="brainWelcome">मुझे सामान्य भाषा में काम बताइए। मैं Creator Producer की तरह रिसर्च, आइडिया, हुक, कहानी, स्क्रिप्ट, शूट/एडिट प्लान और क्वालिटी जाँच को क्रम से चलाऊँगा। जरूरत पर specialist agents से काम करवाऊँगा, गलतियाँ पकड़कर सीमित सुधार करूँगा और हर नतीजे से सीखूँगा। पब्लिश करने से पहले आपकी मंजूरी जरूरी है।</p>
+        <p class="brainWelcome">मैं केवल वीडियो प्रोडक्शन संभालता हूँ। आपका निर्देश समझकर AI एजेंट्स को प्राथमिकता के क्रम में काम दूँगा, हर जवाब की जाँच करूँगा, जरूरत पर एक बार सुधार करवाऊँगा और जवाब सही न हो तो अगले AI को दूँगा। मेरा फोकस वीडियो की originality, quality, copyright और monetization-readiness पर रहेगा।</p>
         <div class="brainQuick">
           <button type="button" data-brain-prompt="आज मेरे चैनल के लिए एक नया वीडियो आइडिया खोजो।">आज का आइडिया खोजो</button>
           <button type="button" data-brain-prompt="मेरे चैनल के लिए एक मजबूत वायरल-पोटेंशियल वीडियो बीज से फल तक तैयार करो। रिसर्च से क्वालिटी चेक तक पूरा काम करो।">पूरा वीडियो बनाओ</button>
@@ -60,7 +60,7 @@
         <div class="brainLog" id="cmBrainLog" aria-live="polite"></div>
         <div class="brainComposer"><textarea id="cmBrainInput" rows="2" placeholder="जैसे: मेरे चैनल के लिए आज एक मजेदार हरियाणवी वीडियो बनाओ…"></textarea><button class="btn brainSend" id="cmBrainSend" type="button">Send ✦</button></div>
         <div class="brainProgress" id="cmBrainProgress"><i></i></div>
-        <div class="brainFoot">Core Brain Producer है: Scout रिसर्च करेगा, Storysmith कहानी/स्क्रिप्ट, Studio प्रोडक्शन और Guardian जाँच/सुधार करेगा। ये अलग-अलग भूमिकाएँ हैं; अलग AI provider तभी माना जाएगा जब उसका connection test हो। निजी drafts अपने आप बन सकते हैं, लेकिन public publish और code deployment के लिए आपकी मंजूरी जरूरी है।</div>
+        <div class="brainFoot">Video Manager केवल वीडियो के काम पर केंद्रित है: Scout रिसर्च, Storysmith कहानी/स्क्रिप्ट, Studio प्रोडक्शन और Guardian quality/policy जाँच करेगा। Manager configured AI providers को क्रम से आजमाएगा; खराब या अधूरे जवाब पर एक bounded self-correction के बाद अगले provider को काम देगा। Web research जरूरत पर होगी; स्थायी knowledge archive नहीं बनाया जाएगा।</div>
       </div>`;
     hero.insertAdjacentElement('afterend',section);
     el('cmBrainSend').addEventListener('click',submit);
@@ -203,6 +203,7 @@
         const result=await runCreatorAI(action,stepTopic);
         if(!result)throw new Error('The '+action+' step did not return a successful result. Check the existing AI agent output and retry.');
         outputs.push({action,result});
+        addTurn('assistant',labelAction(action)+' · Provider: '+String(result.provider||'configured AI')+' · Model: '+String(result.model||'not reported')+' · Tried: '+(Array.isArray(result.providers_tried)?result.providers_tried.join(' → '):String(result.provider||'one provider')));
         const raw=typeof result.output==='string'?result.output:JSON.stringify(result.output||result);
         if(action==='quality_check'){
           const report=parseGuardianReport(raw);
