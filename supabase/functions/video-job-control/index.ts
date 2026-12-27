@@ -40,6 +40,20 @@ Deno.serve(async(req:Request)=>{
    return json({ok:true,jobs:Array.isArray(rows)?rows:[]});
   }
 
+
+  if(action==="bgm_upload_url"){
+   const fileName=String(body.file_name||"").split(/[\\/]/).pop()||"",ext=fileName.toLowerCase().match(/\\.[a-z0-9]+$/)?.[0]||"";
+   const mimeByExt:Record<string,string>={".mp3":"audio/mpeg",".wav":"audio/wav",".m4a":"audio/mp4",".aac":"audio/aac",".ogg":"audio/ogg",".webm":"audio/webm"};
+   if(!mimeByExt[ext])return json({error:"Supported BGM formats: MP3, WAV, M4A, AAC, OGG or WEBM."},400);
+   const requested=String(body.content_type||"").toLowerCase();
+   if(requested&&!["application/octet-stream",mimeByExt[ext],"audio/mp3","audio/x-wav"].includes(requested))return json({error:"The selected file type does not match its extension."},400);
+   const path=ownerId+"/bgm/"+crypto.randomUUID()+ext;
+   const signed=await fetch(base+"/storage/v1/object/upload/sign/video-pipeline-assets/"+path,{method:"POST",headers:{apikey:serviceKey,Authorization:"Bearer "+serviceKey},signal:AbortSignal.timeout(15000)});
+   const payload=await signed.json().catch(()=>({}));if(!signed.ok)return json({error:"Could not prepare private BGM upload."},500);
+   const raw=String(payload.url||payload.signedURL||"");let uploadUrl=raw.startsWith("http")?raw:base+"/storage/v1"+(raw.startsWith("/")?raw:"/"+raw);
+   if(payload.token&&!uploadUrl.includes("token="))uploadUrl+=(uploadUrl.includes("?")?"&":"?")+"token="+encodeURIComponent(String(payload.token));
+   return json({ok:true,path,upload_url:uploadUrl,content_type:mimeByExt[ext]});
+  }
   if(action==="repair"){
    const id=String(body.job_id||""),stage=String(body.stage||""),feedback=String(body.feedback||"").trim();
    const stages=["research","script","guardian","images","voice","video","render"];
