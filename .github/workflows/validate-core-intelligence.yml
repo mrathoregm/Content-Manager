@@ -1,0 +1,25 @@
+name: Validate Core Intelligence
+on:
+  push:
+    branches: [ai-studio-rebuild]
+    paths:
+      - "assets/js/core-intelligence.js"
+      - "index.html"
+      - "supabase/functions/creator-brain/**"
+      - ".github/workflows/validate-core-intelligence.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "assets/js/core-intelligence.js"
+      - "index.html"
+      - "supabase/functions/creator-brain/**"
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check browser module syntax
+        run: node --check assets/js/core-intelligence.js
