@@ -69,7 +69,7 @@
     ["Preview ready: ","Preview ready: "],
     ["Watch the full video before approving it in Review & Publish.","इसे पूरा देखकर ही Review & Publish में approval दें।"],
     ["Open this draft in Video Studio first.","पहले इसी draft का Open in Video Studio बटन दबाएँ।"],
-    ["Select this draft's final MP4 and watch the full video first.","पहले इसी draft की final MP4 चुनें और पूरा video देखें।"],
+    ["Select the final MP4 for this draft and watch the full video first.","पहले इसी draft की final MP4 चुनें और पूरा video देखें।"],
     ["Select the final MP4 for this draft.","इस draft के लिए final MP4 चुनें।"],
     ["Some initial work was saved. Check your library.","कुछ शुरुआती काम save हुआ है; library में जाँचें।"]
 
