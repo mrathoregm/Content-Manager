@@ -678,7 +678,9 @@ def save_pipeline_state(workdir:Path,scenes:list[dict[str,str]],research:dict[st
             scenes,guardian=guardian_gate(scenes,research,brief,providers)
             log("Guardian gate: "+guardian["verdict"])
             if guardian["verdict"]!="PASS":
-                held={"job_id":job_id,"title":str(brief.get("title") or brief.get("topic") or "Video draft"),"scenes":scenes,"research":research,"ai":ai_meta,"guardian":guardian,"production_blocked":True,"rights_review":{"automatic_monetization_guarantee":False},"next_step":"Guardian did not PASS. Review the report and revise the private draft before media generation."}
+                save_pipeline_state(workdir,scenes,research,ai_meta,guardian,{}, {})
+                manifest=persist_artifacts(workdir,None,job_id,token)
+                held={"job_id":job_id,"title":str(brief.get("title") or brief.get("topic") or "Video draft"),"scenes":scenes,"research":research,"ai":ai_meta,"guardian":guardian,"artifact_manifest":manifest,"production_blocked":True,"rights_review":{"automatic_monetization_guarantee":False},"next_step":"Guardian did not PASS. Review the report and request a targeted script/Guardian repair."}
                 bridge_call(token,{"action":"update","job_id":job_id,"status":"awaiting_review","result":held,"preview_url":""})
                 return
             images=generate_scene_images(scenes,workdir,secrets,brief);log("Stage 3 complete; image scenes: "+str(len(images)))
