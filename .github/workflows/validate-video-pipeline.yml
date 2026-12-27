@@ -38,6 +38,8 @@ jobs:
         run: |
           ffmpeg -version
           ffprobe -version
+      - name: Run offline FFmpeg render smoke test
+        run: python automation/video_pipeline/smoke_test.py
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
