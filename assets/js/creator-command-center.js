@@ -48,6 +48,11 @@
  }
  function statusLabel(step){return step.status==='done'?'✓ Done':step.status==='running'?'Running':step.status==='review'?'Needs review':step.status==='stale'?'Needs refresh':step.status==='error'?'Error':'Pending'}
  function markDownstreamStale(index){state.steps.slice(index+1).forEach(step=>{if(step.status==='done'||step.status==='review'||step.status==='idle'||step.status==='error'){step.status='stale';step.approvedAt=null}})}
+ function showStep(index){
+  const next=Math.max(0,Math.min(STEPS.length-1,Number(index)));
+  if(next===state.active)return;
+  state.active=next;renderStudio();persistState().catch(()=>{});
+ }
  function renderStudio(){
   const root=$('cmCreatorStudio');if(!root)return;
   const active=state.steps[state.active]||state.steps[0],meta=STEPS[state.active];
@@ -64,7 +69,9 @@
      <div class="cm-control"><div class="cm-control-head"><span>✦ AI Refine</span><span class="cm-tag">This step only</span></div><input id="cmRefineInput" placeholder="Tell AI what to change in this step..." value="${esc(active.refine||'')}"><button class="btn secondary" id="cmRefine">Update Step</button></div>
     </div>
     <div class="cm-step-footer">
+     <button class="miniBtn cm-step-nav" id="cmPrevStep" ${state.active===0?'disabled':''}>← Prev</button>
      <button class="btn" id="cmApproveNext" ${running?'disabled':''}>Approve & Next →</button>
+     <button class="miniBtn cm-step-nav" id="cmNextStep" ${state.active===4?'disabled':''}>Next →</button>
      <button class="btn secondary" id="cmAutoPilot" ${running&&!state.auto?'disabled':''}>⚡ Auto-Pilot Mode ${state.auto?'ON':'OFF'}</button>
      <button class="miniBtn" id="cmRunStep" ${running?'disabled':''}>Regenerate</button>
     </div>
@@ -72,7 +79,17 @@
    <div class="cm-shell-card" style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap"><span class="muted" style="font-size:10px">Progress · ${Math.round(state.steps.filter(x=>x.status==='done').length/5*100)}%</span><span class="cm-tag">${state.auto?'Auto-Pilot Active':'Manual Review'}</span></div>`;
   if($('cmAutoRunAll'))$('cmAutoRunAll').disabled=running;
   $('cmPipelineTopic').addEventListener('change',e=>{const next=e.target.value.trim();if(next!==state.topic){state.topic=next;state.active=0;state.steps.forEach(step=>{if(step.output){step.status='stale';step.approvedAt=null}});setTimeout(renderStudio,0)}persistState().catch(err=>notify(err.message))});
-  root.querySelectorAll('[data-step-index]').forEach(b=>b.addEventListener('click',()=>{state.active=Number(b.dataset.stepIndex);renderStudio();persistState().catch(()=>{})}));
+  root.querySelectorAll('[data-step-index]').forEach(b=>b.addEventListener('click',()=>showStep(Number(b.dataset.stepIndex))));
+  $('cmPrevStep').onclick=()=>showStep(state.active-1);
+  $('cmNextStep').onclick=()=>showStep(state.active+1);
+  const stepCard=root.querySelector('.cm-step-card');
+  let swipeX=0,swipeY=0;
+  stepCard.addEventListener('touchstart',e=>{const t=e.touches[0];swipeX=t.clientX;swipeY=t.clientY;},{passive:true});
+  stepCard.addEventListener('touchend',e=>{
+   const t=e.changedTouches[0],dx=t.clientX-swipeX,dy=t.clientY-swipeY;
+   if(Math.abs(dx)<65||Math.abs(dx)<Math.abs(dy)*1.35||e.target.closest('input,textarea,button,select,summary,a,[contenteditable="true"]'))return;
+   showStep(state.active+(dx<0?1:-1));
+  },{passive:true});
   $('cmToggleEdit').onclick=()=>{active.edit=!active.edit;renderStudio()};
   $('cmSaveEdit')?.addEventListener('click',async()=>{active.output=$('cmManualText').value;active.edit=false;active.status='review';active.approvedAt=null;active.updatedAt=new Date().toISOString();markDownstreamStale(state.active);await persistState();renderStudio();notify('Saved')});
   $('cmRefineInput').addEventListener('input',e=>active.refine=e.target.value);
