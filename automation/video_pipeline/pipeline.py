@@ -497,6 +497,34 @@ def render_scene_visual(scene:dict[str,str],asset:dict[str,str],duration:float,w
         run_cmd(["ffmpeg","-y","-loop","1","-framerate",str(FPS),"-i",str(source),"-t",f"{duration:.3f}","-vf","scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,zoompan=z='min(zoom+0.0008,1.08)':d=1:s=1080x1920:fps=30,setsar=1","-an","-c:v","libx264","-preset","veryfast","-crf","24","-pix_fmt","yuv420p","-r",str(FPS),str(clip)],timeout=240)
     return clip
 
+
+def caption_phrases(text:str,max_words:int=5)->list[str]:
+    """Split narration into readable caption phrases without an external alignment API."""
+    words=re.findall(r"\\S+",str(text).strip())
+    if not words:return []
+    phrases=[];current=[]
+    for word in words:
+        current.append(word)
+        boundary=bool(re.search(r"[.!?।,;:]$",word))
+        if len(current)>=max_words or (boundary and len(current)>=2):
+            phrases.append(" ".join(current));current=[]
+    if current:phrases.append(" ".join(current))
+    return phrases
+
+def validate_final_render(path:Path,expected_duration:float)->dict[str,Any]:
+    proc=subprocess.run(["ffprobe","-v","error","-show_streams","-show_format","-of","json",str(path)],capture_output=True,text=True,timeout=30)
+    if proc.returncode:raise PipelineError("Final MP4 failed ffprobe validation.")
+    try:data=json.loads(proc.stdout)
+    except Exception as exc:raise PipelineError("Final MP4 metadata is invalid.") from exc
+    streams=data.get("streams",[])
+    video=next((s for s in streams if s.get("codec_type")=="video"),None)
+    audio=next((s for s in streams if s.get("codec_type")=="audio"),None)
+    if not video or not audio:raise PipelineError("Final MP4 must contain both video and voice audio.")
+    if int(video.get("width",0))!=1080 or int(video.get("height",0))!=1920:raise PipelineError("Final video must be vertical 1080x1920.")
+    actual=float((data.get("format") or {}).get("duration") or 0)
+    if actual<=0 or abs(actual-expected_duration)>max(2.0,expected_duration*.08):raise PipelineError("Final MP4 duration does not match measured narration duration.")
+    return {"duration_seconds":round(actual,3),"width":1080,"height":1920,"video_codec":video.get("codec_name"),"audio_codec":audio.get("codec_name")}
+
 def render_final(scenes:list[dict[str,str]],assets:dict[str,dict[str,str]],audio:dict[str,dict[str,Any]],brief:dict[str,Any],workdir:Path)->Path:
     videos=[];waves=[];subs=[];cursor=0.0
     for scene in scenes:
@@ -504,7 +532,13 @@ def render_final(scenes:list[dict[str,str]],assets:dict[str,dict[str,str]],audio
         videos.append(render_scene_visual(scene,assets.get(sid,{}),duration,workdir))
         wav=workdir/f"{sid}.wav"
         run_cmd(["ffmpeg","-y","-i",audio[sid]["path"],"-ar","48000","-ac","2","-c:a","pcm_s16le",str(wav)],timeout=120);waves.append(wav)
-        subs.append(f"{len(subs)+1}\n{srt_time(cursor)} --> {srt_time(cursor+duration)}\n"+textwrap.fill(scene["voiceover_text"],width=42)+"\n\n")
+        phrases=caption_phrases(scene["voiceover_text"])
+        total_words=sum(max(1,len(p.split())) for p in phrases) or 1
+        phrase_cursor=cursor
+        for phrase in phrases:
+            phrase_duration=duration*max(1,len(phrase.split()))/total_words
+            subs.append(f"{len(subs)+1}\n{srt_time(phrase_cursor)} --> {srt_time(phrase_cursor+phrase_duration)}\n"+textwrap.fill(phrase,width=32)+"\n\n")
+            phrase_cursor+=phrase_duration
         cursor+=duration
     vlist=workdir/"video_concat.txt";alist=workdir/"audio_concat.txt";srt=workdir/"captions.srt"
     vlist.write_text("".join("file '"+str(p.resolve()).replace("'","'\\''")+"'\n" for p in videos),encoding="utf-8")
@@ -531,9 +565,10 @@ def render_final(scenes:list[dict[str,str]],assets:dict[str,dict[str,str]],audio
     final=workdir/"final.mp4"
     bgm=str(brief.get("licensed_bgm_path") or "")
     if brief.get("bgm_license_verified") and bgm and Path(bgm).is_file():
-        run_cmd(["ffmpeg","-y","-i",str(joined_v),"-i",str(joined_a),"-stream_loop","-1","-i",bgm,"-filter_complex","[1:a]volume=1.0[voice];[2:a]volume=0.15[bgm];[voice][bgm]amix=inputs=2:duration=first:dropout_transition=2[a]","-vf",",".join(filters),"-map","0:v:0","-map","[a]","-t",f"{cursor:.3f}","-c:v","libx264","-preset","veryfast","-crf","22","-c:a","aac","-b:a","192k","-pix_fmt","yuv420p","-movflags","+faststart",str(final)],timeout=600)
+        run_cmd(["ffmpeg","-y","-i",str(joined_v),"-i",str(joined_a),"-stream_loop","-1","-i",bgm,"-filter_complex","[1:a]volume=1.0[voice];[2:a]volume=0.15[bgm];[voice][bgm]amix=inputs=2:duration=first:dropout_transition=2[mix];[mix]loudnorm=I=-16:TP=-1.5:LRA=11[a]","-vf",",".join(filters),"-map","0:v:0","-map","[a]","-t",f"{cursor:.3f}","-c:v","libx264","-preset","veryfast","-crf","22","-c:a","aac","-b:a","192k","-pix_fmt","yuv420p","-movflags","+faststart",str(final)],timeout=600)
     else:
-        run_cmd(["ffmpeg","-y","-i",str(joined_v),"-i",str(joined_a),"-vf",",".join(filters),"-map","0:v:0","-map","1:a:0","-t",f"{cursor:.3f}","-c:v","libx264","-preset","veryfast","-crf","22","-c:a","aac","-b:a","192k","-pix_fmt","yuv420p","-movflags","+faststart",str(final)],timeout=600)
+        run_cmd(["ffmpeg","-y","-i",str(joined_v),"-i",str(joined_a),"-vf",",".join(filters),"-map","0:v:0","-map","1:a:0","-af","loudnorm=I=-16:TP=-1.5:LRA=11","-t",f"{cursor:.3f}","-c:v","libx264","-preset","veryfast","-crf","22","-c:a","aac","-b:a","192k","-pix_fmt","yuv420p","-movflags","+faststart",str(final)],timeout=600)
+    validate_final_render(final,cursor)
     return final
 
 def upload_cloudinary(path:Path,job_id:str,secrets:dict[str,str],brief:dict[str,Any])->dict[str,str]|None:
