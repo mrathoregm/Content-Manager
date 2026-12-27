@@ -9,13 +9,13 @@
   "theme_color": "#080b16",
   "icons": [
     {
-      "src": "https://qwcxqplvfnvgiljhnpqr.supabase.co/storage/v1/object/public/app-assets/app-icon.png",
+      "src": "https://qwcxqplvfnvgiljhnpqr.supabase.co/storage/v1/object/public/app-assets/app-icon-v2.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "./icon.svg?v=4",
+      "src": "https://qwcxqplvfnvgiljhnpqr.supabase.co/storage/v1/object/public/app-assets/app-icon-v2.png?v=1",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
