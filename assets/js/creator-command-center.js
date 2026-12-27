@@ -136,7 +136,7 @@
     const finalPack=state.steps.slice(0,4).map((item,i)=>'STEP 0'+(i+1)+' · '+STEPS[i].title+'\n'+(item.output||'Missing output')).join('\n\n');
     step.output='FINAL ASSEMBLY PACK\n'+finalPack+'\n\nQUALITY REVIEW\n'+quality+'\n\nCOPYRIGHT REVIEW\n'+rights;
    }else step.output=await executeAI(meta.action,context);
-   step.status=state.auto?'done':'review';step.approvedAt=state.auto?new Date().toISOString():null;step.updatedAt=new Date().toISOString();step.refine='';markDownstreamStale(index===2?3:index);
+   const requiresHumanScriptApproval=index===1;step.status=state.auto&&!requiresHumanScriptApproval?'done':'review';step.approvedAt=state.auto&&!requiresHumanScriptApproval?new Date().toISOString():null;step.updatedAt=new Date().toISOString();step.refine='';markDownstreamStale(index===2?3:index);
    await persistState();
   }catch(error){step.status='error';await persistState().catch(()=>{});notify(error.message||'Step failed');}
   finally{running=false;renderStudio()}
@@ -149,10 +149,11 @@
    if(state.steps[i].status==='done')continue;
    state.active=i;renderStudio();await runStep(i,'');
    if(state.steps[i].status==='error'){state.auto=false;break}
+   if(i===1&&state.steps[1].status==='review'){state.auto=false;notify('Your script is ready. Review, edit and approve it before visuals or audio generation.');break}
   }
   state.auto=false;await persistState();renderStudio();
  }
- async function runAll(){if(running)return;state.auto=true;renderStudio();for(let i=0;i<5&&state.auto;i++){if(state.steps[i].status==='done')continue;state.active=i;renderStudio();await runStep(i,'');if(state.steps[i].status==='error'){state.auto=false;break}}state.auto=false;await persistState();renderStudio()}
+ async function runAll(){if(running)return;state.auto=true;renderStudio();for(let i=0;i<5&&state.auto;i++){if(state.steps[i].status==='done')continue;state.active=i;renderStudio();await runStep(i,'');if(state.steps[i].status==='error'){state.auto=false;break}if(i===1&&state.steps[1].status==='review'){state.auto=false;notify('Script ready for your review. Approve it before the Visuals and Audio agents start.');break}}state.auto=false;await persistState();renderStudio()}
  async function invoke(fn,body){const c=dbClient(),u=activeUser();if(!c||!u)throw new Error('Sign in first');const {data,error}=await c.functions.invoke(fn,{body});if(error)throw error;if(data?.error)throw new Error(data.error);return data}
  async function loadVault(){
   serviceRows=[];
