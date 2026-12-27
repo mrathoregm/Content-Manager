@@ -97,6 +97,7 @@
       </div>`;
     const saveButton=$('cmSaveProvider'); if(saveButton)saveButton.onclick=saveProvider;
     const providerSelect=$('cmProviderSelect'); if(providerSelect)providerSelect.onchange=updateProviderFields;
+    updateProviderFields();
     document.querySelectorAll('[data-delete-provider]').forEach(button=>button.onclick=()=>deleteProvider(button.dataset.deleteProvider));
     $('cmTestGemini').onclick=testGemini;
   }
@@ -125,7 +126,8 @@
     if(savingProvider)return;
     const provider=$('cmProviderSelect')?.value;
     const key=$('cmProviderKey')?.value?.trim()||'';
-    const modelLines=($('cmProviderModel')?.value||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);\n    const model=JSON.stringify([...new Set(modelLines)]);
+    const modelLines=($('cmProviderModel')?.value||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+    const model=JSON.stringify([...new Set(modelLines)]);
     const priority=Number($('cmProviderPriority')?.value||providerConfigs.length+1);
     if(!key){const r=$('cmProviderSaveResult');r.style.display='block';r.className='connResult bad';r.textContent='पहले API key डालें।';return;}
     if(!modelLines.length){const r=$('cmProviderSaveResult');r.style.display='block';r.className='connResult bad';r.textContent='कम-से-कम एक Model ID डालें।';return;}
