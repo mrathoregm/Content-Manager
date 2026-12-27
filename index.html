@@ -275,17 +275,42 @@ h1,h2,h3,.brand b{font-family:'Plus Jakarta Sans',sans-serif;letter-spacing:-.02
   .mobile { max-width:calc(100vw - 24px); overflow-x:auto; }
 }
 
+
+/* Final premium app identity header + compact first-screen spacing */
+.top{margin-bottom:12px!important;min-height:48px;align-items:center}
+.main{padding-top:15px!important}
+.cm-top-brand{display:flex;align-items:center;gap:11px;min-width:0}
+.cm-top-brand-mark{width:42px;height:42px;flex:0 0 42px;border-radius:14px;display:grid;place-items:center;padding:5px;background:linear-gradient(135deg,#39e8df,#6676ff 48%,#c16cff 76%,#ff78bd);box-shadow:0 6px 24px #8874ff55,0 0 0 4px #8d7aff12}
+.cm-top-brand-mark img{width:100%;height:100%;object-fit:contain;border-radius:10px;display:block}
+.cm-top-brand-word{display:grid;grid-template-columns:auto auto;align-items:baseline;column-gap:5px;line-height:.95;white-space:nowrap}
+.cm-top-brand-word span,.cm-top-brand-word strong{font-family:'Plus Jakarta Sans',sans-serif;font-size:clamp(19px,2.3vw,27px);font-weight:800;letter-spacing:-1.25px}
+.cm-top-brand-word span{color:#f3f5ff}
+.cm-top-brand-word strong{background:linear-gradient(95deg,#5ce7df 0%,#8b83ff 52%,#ff82c0 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.cm-top-brand-word small{grid-column:1/-1;margin-top:5px;font-size:7px;font-weight:800;letter-spacing:2.1px;color:#91a0bf}
+.cm-studio-page-head{margin:0 0 12px!important;align-items:center}
+.cm-studio-page-head .eyebrow{margin-bottom:3px}
+.cm-studio-page-head h1{font-size:clamp(23px,2.5vw,31px)!important;margin:0!important}
+@media(max-width:720px){
+ .main{padding:9px 12px 78px!important}
+ .top{margin-bottom:8px!important;min-height:43px;gap:8px}
+ .cm-top-brand{gap:8px}
+ .cm-top-brand-mark{width:35px;height:35px;flex-basis:35px;border-radius:11px;padding:4px}
+ .cm-top-brand-word span,.cm-top-brand-word strong{font-size:19px;letter-spacing:-.9px}
+ .cm-top-brand-word small{font-size:6px;letter-spacing:1.55px;margin-top:4px}
+ .cm-studio-page-head{margin-bottom:9px!important}
+}
+
 </style></head>
 <body>
 <div class="shell"><aside class="side" id="side"><div class="brand"><div class="logo"><div class="cm-logo-wrap"><img class="cm-brand-image" src="./icon.svg?v=4" alt="Content Manager logo"></div></div><div><b>Content Manager</b><small>CREATOR COMMAND CENTER</small></div></div>
 <div class="navlabel">WORKSPACE</div><nav class="nav">
-<button class="active" data-page="studio"><span class="ico">01</span>Studio Pipeline</button>
+<button class="active" data-page="studio"><span class="ico">01</span>Creator Studio</button>
 <button data-page="review"><span class="ico">02</span>Review & Calendar</button>
 <button data-page="channels"><span class="ico">03</span>Channels</button>
 <button data-page="vault"><span class="ico">04</span>API Vault & Settings</button>
 </nav>
 <div class="sidefoot"><div class="quota"><b>✦ Free-first studio</b><p>Designed to stay within free tiers. Paid APIs and unapproved actions stay disabled.</p></div></div></aside><div id="sideBackdrop" aria-hidden="true"></div>
-<main class="main"><header class="top"><div style="display:flex;align-items:center;gap:10px"><button class="iconbtn" id="globalBack" type="button" aria-label="Go back" title="Go back" disabled>←</button><button class="iconbtn hamb" id="hamb" aria-label="Open navigation">☰</button><div class="crumb"><b>Content Manager</b></div></div><div class="topright"><label class="uiLanguageWrap" for="uiLanguageSelect"><span>Language</span><select id="uiLanguageSelect" aria-label="Interface language"><option value="en">English</option><option value="hi">हिन्दी</option></select></label><div class="accountWrap"><button class="userchip" id="accountChip" type="button" aria-expanded="false" aria-controls="accountMenu"><div class="avatar" id="avatar">C</div><span id="userLabel">My Studio</span><span aria-hidden="true">⌄</span></button><div class="accountMenu" id="accountMenu"><div class="accountMenuHead"><div class="avatar" id="menuAvatar" style="width:42px;height:42px">C</div><div><b id="menuName">My Creator Account</b><small id="menuEmail">Sign-in email</small></div></div><div class="accountMeta"><div><span>Account status</span><b id="menuVerified">Checking…</b></div><div><span>Member since</span><b id="menuCreated">—</b></div></div><div class="accountMenuActions"><button class="btn" id="openMyAccount" type="button">Settings</button><button class="btn secondary" id="menuSignOut" type="button">Sign out</button></div></div></div></div></header>
+<main class="main"><header class="top"><div style="display:flex;align-items:center;gap:10px"><button class="iconbtn" id="globalBack" type="button" aria-label="Go back" title="Go back" disabled>←</button><button class="iconbtn hamb" id="hamb" aria-label="Open navigation">☰</button><div class="cm-top-brand"><span class="cm-top-brand-mark"><img src="./icon.svg?v=4" alt="Content Manager logo"></span><span class="cm-top-brand-word"><span>CONTENT</span><strong>MANAGER</strong><small>CREATOR COMMAND CENTER</small></span></div></div><div class="topright"><label class="uiLanguageWrap" for="uiLanguageSelect"><span>Language</span><select id="uiLanguageSelect" aria-label="Interface language"><option value="en">English</option><option value="hi">हिन्दी</option></select></label><div class="accountWrap"><button class="userchip" id="accountChip" type="button" aria-expanded="false" aria-controls="accountMenu"><div class="avatar" id="avatar">C</div><span id="userLabel">My Studio</span><span aria-hidden="true">⌄</span></button><div class="accountMenu" id="accountMenu"><div class="accountMenuHead"><div class="avatar" id="menuAvatar" style="width:42px;height:42px">C</div><div><b id="menuName">My Creator Account</b><small id="menuEmail">Sign-in email</small></div></div><div class="accountMeta"><div><span>Account status</span><b id="menuVerified">Checking…</b></div><div><span>Member since</span><b id="menuCreated">—</b></div></div><div class="accountMenuActions"><button class="btn" id="openMyAccount" type="button">Settings</button><button class="btn secondary" id="menuSignOut" type="button">Sign out</button></div></div></div></div></header>
 <section class="section active" id="page-overview"><div class="head"><div><div class="eyebrow">YOUR CREATOR ECOSYSTEM</div><h1>Good to see you again.</h1><p>Choose a category and let AI prepare the research, script, sound direction and production plan.</p></div></div>
 <div class="hero"><div class="heroIn"><div class="eyebrow">✦ YOUR CREATOR COMMAND CENTER</div><h2>AI Video Studio</h2><p>Select a category. AI will prepare research, ideas, scripts, captions, sound direction and an edit plan. Review the final video before approval.</p><div class="actions"><button class="btn" onclick="navigate('ideas')">✦ Create video</button><button class="btn secondary" onclick="navigate('production')">Open Video Studio</button></div><div class="heroVisual" aria-hidden="true"><div class="visualGlow"></div><div class="visualOrbit orbitA"></div><div class="visualOrbit orbitB"></div><div class="previewWindow"><div class="previewTop"><span></span><span></span><span></span><b>CREATOR STUDIO</b></div><div class="previewCanvas"><div class="previewPlay">▶</div><div class="previewCaption">YOUR NEXT<br><strong>BIG STORY</strong></div><div class="previewWave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div><div class="previewFooter"><span>✦ AI STORYBOARD</span><span>9:16 · READY</span></div></div><div class="floatChip chipTop"><span>✦</span> AI WORKFLOW <b>ACTIVE</b></div><div class="floatChip chipBottom"><span>◉</span> CREATIVE CONTROL <b>100%</b></div></div></div></div>
 <div class="card" style="margin-bottom:17px;background:linear-gradient(120deg,#1b2848,#28204b 55%,#123c46)"><div class="cardtitle"><h3>✦ Create a video</h3><span>AI Autopilot</span></div><p class="muted" style="font-size:11px;line-height:1.6">Choose a category. AI will select the most suitable format and prepare the content.</p><button class="btn" type="button" onclick="navigate('ideas')">✦ Start creating</button></div>
@@ -374,7 +399,7 @@ h1,h2,h3,.brand b{font-family:'Plus Jakarta Sans',sans-serif;letter-spacing:-.02
 <div class="card" id="oneTimeAppIconCard"><div class="cardtitle"><h3>Mobile App Icon</h3><span>One-time setup</span></div><p class="muted" style="font-size:11px;line-height:1.7">Choose the new icon for the installed Content Manager app. This changes only the home-screen app icon; the logo inside the app stays the same. Your image is resized to a square PNG and saved once.</p><input id="appIconFile" type="file" accept="image/png,image/jpeg,image/webp" hidden><button class="btn" id="chooseAppIcon" type="button">Choose new app icon</button><p class="muted" id="appIconStatus" style="font-size:10px;line-height:1.6;margin-top:10px">Choose a clear square image. This option disappears after the icon is saved.</p></div></div></section>
 
 <section class="section active" id="page-studio">
-  <div class="head"><div><div class="eyebrow">CREATOR WORKSPACE</div><h1>Studio Pipeline</h1></div><button class="btn" id="cmAutoRunAll">⚡ Auto-Run All</button></div>
+  <div class="head cm-studio-page-head"><div><div class="eyebrow">YOUR CREATOR WORKSPACE</div><h1>Creator Studio</h1></div><button class="btn" id="cmAutoRunAll">⚡ Auto-Run All</button></div>
   <div id="cmCreatorStudio"></div>
 </section>
 <section class="section" id="page-vault">
