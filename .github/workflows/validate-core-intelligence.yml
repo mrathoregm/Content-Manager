@@ -8,6 +8,7 @@ on:
       - "CREATOR_BRAIN_PLAYBOOK.md"
       - "index.html"
       - "supabase/functions/creator-brain/**"
+      - "supabase/functions/creator-ai/**"
       - ".github/workflows/validate-core-intelligence.yml"
   pull_request:
     branches: [main]
@@ -29,3 +30,8 @@ jobs:
         run: |
           node --check assets/js/core-intelligence.js
           node --check assets/js/ai-connections.js
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check Creator Brain Edge Functions
+        run: deno check --no-lock supabase/functions/creator-brain/index.ts supabase/functions/creator-ai/index.ts
