@@ -80,15 +80,13 @@
             </select></label>
             <label>Priority (1 = first)<input id="cmProviderPriority" class="connInput" type="number" min="1" max="99" value="${Math.max(1,providerConfigs.length+1)}"></label>
             <label class="wide">API Key<input id="cmProviderKey" class="connInput" type="password" autocomplete="new-password" placeholder="Paste provider API key here"></label>
-            <label class="wide">Model IDs <span class="connOptional">(one model ID per line; listed order is fallback order)</span><textarea id="cmProviderModel" class="connInput" rows="5" autocomplete="off" placeholder="पहले मॉडल से शुरुआत होगी; failure/limit पर अगला मॉडल चलेगा।"></textarea><small class="connOptional">Suggested model IDs are prefilled. Keep the order you want to use.</small></label>
+            <label class="wide">Model IDs <span class="connOptional">(one model ID per line; listed order is fallback order)</span><textarea id="cmProviderModel" class="connInput" rows="5" autocomplete="off" placeholder="The first model runs first; the next model is tried if it fails or is unavailable."></textarea><small class="connOptional">Suggested model IDs are prefilled. Keep the order you want to use.</small></label>
           </div>
           <div class="connActions"><button class="btn primary" id="cmSaveProvider" type="button" ${savingProvider?'disabled':''}>${savingProvider?'Saving securely…':'Save API Key Securely'}</button><button class="btn secondary" id="cmTestGemini" type="button" ${busy?'disabled':''}>Test AI Connections</button></div>
           <div id="cmProviderSaveResult" class="connResult" style="display:none"></div>
           <div class="connNote"><b>Connected providers</b> · Set priority 1 for the primary provider, then add backup providers.</div>
           <div id="cmProviderList" class="connProviderList">${renderProviderList()}</div>
         </div>
-
-        <div class="connCard"><div class="connTop"><div><h3>Web Research</h3><div class="connMeta">Separate from AI providers</div></div><span class="connStatus ok">Keyless search fallback in code</span></div><p class="connNote">Tavily keyless mode और Google News RSS source leads के रूप में इस्तेमाल होते हैं। ये AI agents नहीं हैं और social-platform trend rankings का प्रमाण नहीं हैं। जरूरत पड़ने पर TAVILY_API_KEY अलग server-side secret के रूप में जोड़ी जा सकती है। Web research हर task पर जरूरत के अनुसार होगी; permanent knowledge archive नहीं बनाया जाएगा।</p></div>
 
         <div class="connCard" id="cmServiceConnections">
           <div class="connTop"><div><h3>Connect Other AI Services</h3><div class="connMeta">Image · Video · Voice · Research</div></div><span class="connStatus">Secure credentials</span></div>
@@ -107,7 +105,6 @@
     const providerSelect=$('cmProviderSelect'); if(providerSelect)providerSelect.onchange=updateProviderFields;
     updateProviderFields();
     document.querySelectorAll('[data-delete-provider]').forEach(button=>button.onclick=()=>deleteProvider(button.dataset.deleteProvider));
-    $('cmTestGemini').onclick=testGemini;
   }
 
   function renderProviderList(){
