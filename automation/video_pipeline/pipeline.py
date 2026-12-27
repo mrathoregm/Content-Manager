@@ -576,7 +576,7 @@ def upload_chunked_artifact(path:Path,job_id:str,kind:str,token:str)->list[str]:
             paths.append(str(signed["path"]));part+=1
     return paths
 
-def persist_artifacts(workdir:Path,final:Path,job_id:str,token:str)->dict[str,Any]|None:
+def persist_artifacts(workdir:Path,final:Path|None,job_id:str,token:str)->dict[str,Any]|None:
     try:
         archive=workdir/"pipeline-artifacts.zip"
         with zipfile.ZipFile(archive,"w",compression=zipfile.ZIP_DEFLATED,compresslevel=5) as z:
@@ -585,8 +585,8 @@ def persist_artifacts(workdir:Path,final:Path,job_id:str,token:str)->dict[str,An
                 rel=item.relative_to(workdir)
                 z.write(item,arcname=str(rel))
         bundle_paths=upload_chunked_artifact(archive,job_id,"bundle",token)
-        preview_paths=upload_chunked_artifact(final,job_id,"preview",token)
-        return {"bundle":bundle_paths,"preview":preview_paths,"bundle_bytes":archive.stat().st_size,"preview_bytes":final.stat().st_size,"stored_at":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime())}
+        preview_paths=upload_chunked_artifact(final,job_id,"preview",token) if final and final.exists() else []
+        return {"bundle":bundle_paths,"preview":preview_paths,"bundle_bytes":archive.stat().st_size,"preview_bytes":final.stat().st_size if final and final.exists() else 0,"stored_at":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime())}
     except Exception as exc:
         log("Persistent storage unavailable; repair/download will remain disabled for this job: "+str(exc)[:240])
         return None
