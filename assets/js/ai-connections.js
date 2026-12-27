@@ -63,9 +63,9 @@
           <div class="connTop"><div class="connTitle"><div class="connIcon">✦</div><div><h3>Sequential AI Manager</h3><div class="connMeta">First provider → validate → one repair → next provider</div></div></div><span class="connStatus ${ok?'ok':'warn'}">${ok?'✓ Verified':'● Setup pending'}</span></div>
           <p class="connNote">हर video task पहले priority list के पहले configured AI को जाएगा। जवाब की structure जाँची जाएगी; खराब/अधूरा हो तो उसी AI से एक सुधार होगा। फिर भी सही न हो तो अगला configured AI वही task संभालेगा। Manager provider, model और tried order दर्ज करेगा।</p>
           <div class="connSteps">
-            <div class="connStep"><span class="connNum">1</span><div><b>Supabase Edge Function Secrets खोलें</b><p>सभी API keys server-side secrets में रखें। इन्हें browser, app form, database या chat में paste न करें।</p></div></div>
-            <div class="connStep"><span class="connNum">2</span><div><b>एक या अधिक supported providers जोड़ें</b><p>Gemini, Groq, OpenRouter, OpenAI, DeepSeek और Mistral supported हैं। किसी अन्य OpenAI-compatible provider को CUSTOM_AI_PROVIDERS से जोड़ा जा सकता है।</p></div></div>
-            <div class="connStep"><span class="connNum">3</span><div><b>Priority order सेट करें</b><p>AI_PROVIDER_ORDER में provider IDs comma-separated रखें। जो provider configured नहीं होगा, Manager उसे skip करेगा।</p></div></div>
+            <div class="connStep"><span class="connNum">1</span><div><b>यहीं API key जोड़ें</b><p>नीचे provider चुनकर API key डालें। Save दबाते ही key encrypted Supabase Vault में सुरक्षित होगी।</p></div></div>
+            <div class="connStep"><span class="connNum">2</span><div><b>एक या अधिक AI Providers जोड़ें</b><p>Gemini, Groq, OpenRouter, OpenAI, DeepSeek और Mistral को इसी पेज से जोड़ सकते हैं।</p></div></div>
+            <div class="connStep"><span class="connNum">3</span><div><b>Priority चुनें</b><p>हर provider के लिए priority number दें। 1 सबसे पहले चलेगा; समान priority पर सुरक्षित सूची का क्रम लागू होगा।</p></div></div>
           </div>
           <div class="connActions">
             
@@ -91,19 +91,7 @@
           <div class="connNote"><b>Saved providers</b> — keys are masked. Use priority numbers to choose the order.</div>
           <div id="cmProviderList" class="connProviderList">${renderProviderList()}</div>
         </div>
-<div class="connCard">
-          <div class="connTop"><div><h3>Supported AI providers</h3><div class="connMeta">Add only the ones you want; order controls priority</div></div><span class="connStatus">No tests run automatically</span></div>
-          <div class="connSteps">
-            <div class="connStep"><span class="connNum">1</span><div><b>Google Gemini</b><p>Secret: <b>GEMINI_API_KEY</b> · Optional model: GEMINI_MODEL</p></div></div>
-            <div class="connStep"><span class="connNum">2</span><div><b>Groq</b><p>Secret: <b>GROQ_API_KEY</b> · Optional model: GROQ_MODEL</p></div></div>
-            <div class="connStep"><span class="connNum">3</span><div><b>OpenRouter</b><p>Secret: <b>OPENROUTER_API_KEY</b> · Required model: OPENROUTER_MODEL</p></div></div>
-            <div class="connStep"><span class="connNum">4</span><div><b>OpenAI</b><p>Secret: <b>OPENAI_API_KEY</b> · Optional model: OPENAI_MODEL</p></div></div>
-            <div class="connStep"><span class="connNum">5</span><div><b>DeepSeek / Mistral</b><p>Secrets: <b>DEEPSEEK_API_KEY</b> / <b>MISTRAL_API_KEY</b> · Optional model variables: DEEPSEEK_MODEL / MISTRAL_MODEL</p></div></div>
-          </div>
-          <div class="connNote"><b>Priority secret:</b> AI_PROVIDER_ORDER = gemini,groq,openrouter,openai,deepseek,mistral</div>
-          <div class="connNote"><b>Custom OpenAI-compatible provider:</b> CUSTOM_AI_PROVIDERS में JSON array दें, जैसे: [{"id":"my-ai","api_key_env":"MY_AI_KEY","base_url":"https://provider.example/v1","model":"model-name"}]. फिर MY_AI_KEY को अलग Supabase secret के रूप में जोड़ें और AI_PROVIDER_ORDER में my-ai रखें।</div>
-          <div class="connNote">Custom providers का API key name और URL केवल server-side configuration में रहेगा। Manager केवल HTTPS endpoints स्वीकार करता है।</div>
-        </div>
+<div class="connCard"><div class="connTop"><div><h3>Provider support</h3><div class="connMeta">Managed securely inside this app</div></div><span class="connStatus ok">6 providers</span></div><p class="connNote">Gemini, Groq, OpenRouter, OpenAI, DeepSeek और Mistral उपलब्ध हैं। हर saved provider encrypted Supabase Vault से runtime पर पढ़ा जाएगा। API keys की plaintext copy app database या browser storage में नहीं रखी जाती।</p></div>
         <div class="connCard"><div class="connTop"><div><h3>Web Research</h3><div class="connMeta">Separate from AI providers</div></div><span class="connStatus ok">Keyless search fallback in code</span></div><p class="connNote">Tavily keyless mode और Google News RSS source leads के रूप में इस्तेमाल होते हैं। ये AI agents नहीं हैं और social-platform trend rankings का प्रमाण नहीं हैं। जरूरत पड़ने पर TAVILY_API_KEY अलग server-side secret के रूप में जोड़ी जा सकती है। Web research हर task पर जरूरत के अनुसार होगी; permanent knowledge archive नहीं बनाया जाएगा।</p></div>
       </div>`;
     const saveButton=$('cmSaveProvider'); if(saveButton)saveButton.onclick=saveProvider;
