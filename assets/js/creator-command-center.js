@@ -144,7 +144,7 @@
    }else step.output=await executeAI(meta.action,context);
    const requiresHumanScriptApproval=index===1;step.status=state.auto&&!requiresHumanScriptApproval?'done':'review';step.approvedAt=state.auto&&!requiresHumanScriptApproval?new Date().toISOString():null;step.updatedAt=new Date().toISOString();step.refine='';markDownstreamStale(index===2?3:index);
    await persistState();
-  }catch(error){step.status='error';await persistState().catch(()=>{});notify(error.message||'Step failed');}
+  }catch(error){step.status='error';if(index===2)state.steps[3].status='error';await persistState().catch(()=>{});notify(error.message||'Step failed');}
   finally{running=false;renderStudio()}
  }
  async function toggleAutoPilot(start){
