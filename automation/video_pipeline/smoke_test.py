@@ -24,6 +24,18 @@ def main():
             "-c:a", "pcm_s16le", str(voice)
         ], check=True, capture_output=True)
 
+        # Guardian schema checks are local and never call a provider.
+        valid = pipeline.validate_guardian_report({
+            "verdict": "PASS", "summary": "Original and adequately sourced.",
+            "issues": [], "revised_scenes": None
+        })
+        assert valid["verdict"] == "PASS"
+        try:
+            pipeline.validate_guardian_report({"verdict": "MAYBE", "issues": []})
+            raise AssertionError("Invalid Guardian verdict was accepted.")
+        except pipeline.PipelineError:
+            pass
+
         # Azure SSML is a pure local transformation; no paid/free API call is made in CI.
         ssml = pipeline.build_azure_ssml('नमस्ते & welcome <creator>', 'Hindi/Hinglish')
         assert 'hi-IN-MadhurNeural' in ssml
