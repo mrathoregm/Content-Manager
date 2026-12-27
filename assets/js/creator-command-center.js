@@ -119,6 +119,7 @@
  async function runAll(){if(!state.topic.trim()){notify('Enter a topic first');return}state.auto=true;renderStudio();for(let i=0;i<5&&state.auto;i++){if(state.steps[i].status==='done')continue;await runStep(i,'');if(state.steps[i].status==='error'){state.auto=false;break}}state.auto=false;await persistState();renderStudio()}
  async function invoke(fn,body){const c=dbClient(),u=activeUser();if(!c||!u)throw new Error('Sign in first');const {data,error}=await c.functions.invoke(fn,{body});if(error)throw error;if(data?.error)throw new Error(data.error);return data}
  async function loadVault(){
+  serviceRows=[];
   try{
    const c=dbClient();if(!c||!activeUser())return;
    const {data,error}=await c.from('user_api_keys').select('provider_id,key_type,masked_key,updated_at').order('provider_id');
