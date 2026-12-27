@@ -3,10 +3,11 @@
   'use strict';
   const $ = (id) => document.getElementById(id);
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const SQL = `create table if not exists public.user_api_keys (
+  const SQL = `-- Exact metadata registry + RLS excerpt from docs/user-api-keys.sql
+create table if not exists public.user_api_keys (
   id uuid primary key default gen_random_uuid(),
   owner_id uuid not null references auth.users(id) on delete cascade,
-  provider_id text not null,
+  provider_id text not null check (provider_id ~ '^[a-z0-9][a-z0-9_-]{1,79}$'),
   key_type text not null check (key_type in ('text','service','oauth')),
   vault_secret_id uuid not null,
   masked_key text not null default '••••',
@@ -14,9 +15,9 @@
   updated_at timestamptz not null default now(),
   constraint user_api_keys_owner_provider_unique unique (owner_id, provider_id)
 );
+comment on table public.user_api_keys is 'Per-user API credential registry. Secret values live only in Supabase Vault; this table stores Vault references and masked metadata.';
 
 alter table public.user_api_keys enable row level security;
-
 drop policy if exists "Users can view their own API key metadata" on public.user_api_keys;
 create policy "Users can view their own API key metadata"
   on public.user_api_keys for select to authenticated
