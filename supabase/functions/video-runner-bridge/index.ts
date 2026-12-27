@@ -67,6 +67,7 @@ Deno.serve(async(req:Request)=>{
    const preview=typeof body.preview_url==="string"?body.preview_url.slice(0,2000):null;
    const error=typeof body.error_message==="string"?body.error_message.slice(0,1800):null;
    const updated=await rpc(base,key,"update_video_pipeline_job",{p_id:id,p_status:status,p_result:result,p_preview_url:preview,p_error_message:error});
+   if(updated){await fetch(base+"/rest/v1/video_pipeline_feedback?repair_job_id=eq."+encodeURIComponent(id),{method:"PATCH",headers:{apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify({status:status==="failed"?"failed":"completed",updated_at:new Date().toISOString()}),signal:AbortSignal.timeout(10000)});}
    return json({ok:Boolean(updated)});
   }
   return json({error:"Unsupported runner action."},400);
