@@ -492,7 +492,7 @@ def run_job(job:dict[str,Any],credentials:dict[str,Any],token:str)->None:
         research=research_topic(brief,secrets);log("Stage 1 complete; sources: "+str(len(research["sources"])))
         scenes,ai_meta=create_script(brief,research,providers);log("Stage 2 complete; text provider: "+ai_meta["provider"])
         images=generate_scene_images(scenes,workdir,secrets,brief);log("Stage 3 complete; image scenes: "+str(len(images)))
-        audio=generate_voiceovers(scenes,workdir,str(brief.get("language") or "Hindi/Hinglish"))
+        audio=generate_voiceovers(scenes,workdir,str(brief.get("language") or "Hindi/Hinglish"),secrets)
         durations={sid:item["duration_seconds"] for sid,item in audio.items()};log("Stage 4 complete; measured voice tracks: "+str(len(durations)))
         assets=prepare_video_assets(scenes,images,secrets,workdir);log("Stage 5 complete; scene visuals prepared.")
         final=render_final(scenes,assets,audio,brief,workdir)
