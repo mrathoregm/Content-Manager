@@ -64,6 +64,7 @@
    html+='</div>';
   });
   html+='<div id="psSecretStatus" class="psResult" style="display:none"></div><div class="psGroup">Saved credentials</div><div id="psSavedSecrets"><div class="psEmpty">Loading saved-key status…</div></div></div>';
+  html+='<div id="cmVoiceoverStudio"></div>';
   html+='<div class="psCard"><div class="psHead"><div><div class="eyebrow">STAGES 1–6 · EXPLICIT RUN</div><h3>Video Automation Job</h3></div><span class="pill">Human review required</span></div>';
   html+='<p class="psSub">A job runs only after you press Create Video Job. Voiceover is generated and measured before video assets are assembled. Publishing remains disabled.</p>';
   html+='<div class="psGrid"><div class="psField"><label for="psTopic">Topic / video idea</label><input id="psTopic" maxlength="500" placeholder="उदाहरण: हरियाणवी परिवार की मजेदार कहानी"></div>';
@@ -79,6 +80,7 @@
   html+='<div id="psJobStatus" class="psResult" style="display:none"></div><div class="psGroup">Recent jobs</div><div id="psJobs"><div class="psEmpty">Loading jobs…</div></div></div>';
   html+='<div class="psCard"><div class="psHead"><div><div class="eyebrow">STAGE 7 · OWNER REVIEW</div><h3>Preview & Supervisor Review</h3></div><span id="psReviewStatus" class="pill">No job selected</span></div><div id="psReviewBody" class="psEmpty">Select a completed job to inspect its script, research sources, voice provider and hosted preview.</div></div>';
   root.innerHTML=html;
+  window.ContentManagerVoiceoverStudio?.mount();
   root.querySelectorAll('[data-save-secret]').forEach(b=>b.addEventListener('click',()=>saveSecret(b.dataset.saveSecret,b)));
   $('psCreateJob').addEventListener('click',createJob);$('psRefreshJobs').addEventListener('click',refreshJobs);
  }
@@ -112,10 +114,20 @@
    gemini_free_tier_confirmed:$('psGeminiFree').checked,cloudinary_free_plan_confirmed:$('psCloudinaryFree').checked,
    cloudflare_free_allocation_confirmed:$('psCloudflareFree').checked,approval_required:true,publish_allowed:false};
   const bgmFile=$('psBgmFile')?.files?.[0]||null;
+  const voiceAsset=await window.ContentManagerVoiceoverStudio?.getReadyAsset?.().catch(e=>{statusBox('psJobStatus','Voiceover export failed: '+(e.message||String(e)),'bad');return null;});
+  if(window.ContentManagerVoiceoverStudio?.hasReady?.()&&!voiceAsset){statusBox('psJobStatus','Selected voiceover could not be prepared. Regenerate it or untick Use this voiceover.','bad');return;}
+  if(voiceAsset){brief.custom_voiceover_text=voiceAsset.text;brief.voiceover_provider=voiceAsset.provider;brief.voiceover_voice=voiceAsset.voice;brief.voiceover_speed=voiceAsset.speed;}
   if(bgmFile&&!$('psBgmLicense').checked){statusBox('psJobStatus','BGM जोड़ने के लिए पहले usage-rights confirmation tick करें।','bad');return;}
   if(bgmFile&&bgmFile.size>50*1024*1024){statusBox('psJobStatus','BGM file 50 MB से बड़ी है।','bad');return;}
   loading=true;$('psCreateJob').disabled=true;statusBox('psJobStatus','Creating your private video job…');
   try{
+   if(voiceAsset){
+    statusBox('psJobStatus','Uploading generated voiceover to private storage…');
+    const signedVoice=await invoke(JOB_FN,{action:'voiceover_upload_url',file_name:voiceAsset.filename,content_type:voiceAsset.contentType});
+    const voiceUpload=await fetch(signedVoice.upload_url,{method:'PUT',headers:{'Content-Type':signedVoice.content_type},body:voiceAsset.blob});
+    if(!voiceUpload.ok)throw new Error('Private voiceover upload failed: HTTP '+voiceUpload.status);
+    brief.voiceover_asset_path=signedVoice.path;
+   }
    if(bgmFile){
     statusBox('psJobStatus','Uploading your licensed BGM to private storage…');
     const signed=await invoke(JOB_FN,{action:'bgm_upload_url',file_name:bgmFile.name,content_type:bgmFile.type||'application/octet-stream'});
