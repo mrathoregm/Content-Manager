@@ -179,3 +179,19 @@ No social-platform keys are requested at this stage.
 - **Still Not Implemented and deliberately postponed:** YouTube/Instagram/Facebook OAuth and publishing; connected-account analytics; platform comments retrieval, sentiment summaries and reply workflows; publish-confirmed asset cleanup. These stay for the final platform stage as instructed.
 - No new API key is needed for phrase captions, loudness normalization, MP4 validation, private artifact storage, targeted repair, owner-supplied BGM upload, or asset-license inspection.
 - **No live provider generation or BGM upload has been run.** CI/offline FFmpeg tests pass; first end-to-end owner test remains pending.
+
+
+## Creator Voiceover Studio — implemented and deployed 2026-12-27
+
+- **PR #15 merged:** https://github.com/mrathoregm/Content-Manager/pull/15
+- **GitHub Pages deployment #86 succeeded:** https://github.com/mrathoregm/Content-Manager/actions/runs/52106124146
+- **Validation run #33 succeeded:** browser JS syntax, Python syntax, FFmpeg render smoke test including full-track voiceover merge, and Deno checks.
+- New `assets/js/voiceover-studio.js` and Puter.js v2 CDN script loaded by `index.html`.
+- Studio providers are routed through Puter.js: OpenAI `gpt-4o-mini-tts`, ElevenLabs `eleven_v3`, and AWS Polly neural as an optional no-key provider. Voices are loaded dynamically through Puter's voice catalogue.
+- Five creator mood presets, custom mood field, OpenAI instructions, ElevenLabs v3 emotion tags/stability, preview, 0.8x–1.3x playback speed, MP3 download, and speed-adjusted WAV export are implemented.
+- A generated WAV can be attached to the next video job. It uploads directly to the private `video-pipeline-assets` bucket through a signed owner-authenticated upload URL. The OIDC runner bridge verifies that the asset path belongs to the queued job owner.
+- The video worker uses the exact supplied narration text (the script model must segment it without changing spoken words), measures the WAV, distributes visual scene timing by narration word count, and merges the full WAV track with visuals/captions/BGM using FFmpeg.
+- Guardian revisions are prevented from silently changing locked custom narration; mismatches hold the job for review to avoid audio/caption drift.
+- Supabase Edge Functions `video-job-control` and `video-runner-bridge` are ACTIVE version 4. The private storage bucket remains private, 50 MiB per file, and accepts `audio/wav`.
+- **Billing/availability caveats:** Puter uses a user-pays model: each user's free allowance may be followed by paid usage. It is not an unlimited permanent ₹0 guarantee. OpenAI currently marks `gpt-4o-mini-tts` deprecated with shutdown scheduled for 2027-01-06; the UI displays this warning. ElevenLabs usage through Puter is also subject to the user's Puter allowance/billing.
+- No real voice generation or provider API test was run. The code, FFmpeg full-track merge, and deployment are verified; the first live Puter sign-in/generation/upload test remains pending owner action.
