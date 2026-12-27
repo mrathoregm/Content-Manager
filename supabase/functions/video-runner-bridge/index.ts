@@ -54,9 +54,9 @@ Deno.serve(async(req:Request)=>{
    const id=String(body.job_id||"");if(!/^[0-9a-f-]{36}$/i.test(id))return json({error:"Invalid job_id."},400);
    const rows=await fetch(base+"/rest/v1/video_pipeline_jobs?id=eq."+encodeURIComponent(id)+"&select=owner_id,result&limit=1",{headers:{apikey:key,Authorization:"Bearer "+key},signal:AbortSignal.timeout(10000)}).then(r=>r.json());
    const row=Array.isArray(rows)?rows[0]:null;if(!row)return json({error:"Job not found."},404);
-   const manifest=row.result?.artifact_manifest;if(!manifest||!Array.isArray(manifest.bundle)||!Array.isArray(manifest.preview))return json({error:"Persistent artifacts are not available for this job."},404);
+   const manifest=row.result?.artifact_manifest;if(!manifest||!Array.isArray(manifest.bundle))return json({error:"Persistent artifacts are not available for this job."},404);
    const sign=async(path:string)=>{const res=await fetch(base+"/storage/v1/object/sign/video-pipeline-assets/"+path,{method:"POST",headers:{apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify({expiresIn:900}),signal:AbortSignal.timeout(15000)});const d=await res.json().catch(()=>({}));if(!res.ok)throw new Error("Could not sign a private artifact URL.");const u=String(d.signedURL||d.signedUrl||"");return u.startsWith("http")?u:base+"/storage/v1"+(u.startsWith("/")?u:"/"+u);};
-   const [bundle,preview]=await Promise.all([Promise.all(manifest.bundle.map((p:string)=>sign(String(p)))),Promise.all(manifest.preview.map((p:string)=>sign(String(p))))]);
+   const [bundle,preview]=await Promise.all([Promise.all(manifest.bundle.map((p:string)=>sign(String(p)))),Promise.all((Array.isArray(manifest.preview)?manifest.preview:[]).map((p:string)=>sign(String(p))))]);
    return json({ok:true,bundle,preview,manifest:{bundle_bytes:manifest.bundle_bytes||0,preview_bytes:manifest.preview_bytes||0}});
   }
   if(action==="update"){
