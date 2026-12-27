@@ -310,7 +310,6 @@ function goBack(){
  updateBackControl();
 }
 $('globalBack').addEventListener('click',goBack);
-document.querySelectorAll('[data-page]').forEach(x=>x.classList.toggle('active',x.dataset.page===p));const labels={studio:'Studio Pipeline',review:'Review & Calendar',channels:'Channels',vault:'API Vault & Settings',overview:'Home',ideas:'Choose video',production:'Video studio',approval:'Review & publish',calendar:'Publishing calendar',social:'Channel management',connections:'AI Connections',settings:'Settings',account:'Account & security'};$('crumb').textContent=labels[p]||p;closeSidebar();if(options.history!==false){try{history.pushState({contentManagerPage:p},'', '#'+p)}catch(_){}}window.scrollTo({top:0,left:0,behavior:'instant'});}
 document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.page)));
 $('hamb').setAttribute('aria-expanded','false');$('hamb').onclick=()=>{const open=!$('side').classList.contains('open');$('side').classList.toggle('open',open);$('sideBackdrop').classList.toggle('open',open);document.body.classList.toggle('sidebar-open',open);$('hamb').setAttribute('aria-expanded',String(open));};
 $('sideBackdrop').addEventListener('click',closeSidebar);
