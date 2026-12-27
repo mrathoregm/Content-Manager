@@ -195,7 +195,7 @@
   renderVault();loadVault();
  }
  window.addEventListener('cm:user-ready',()=>{loadState().then(renderStudio).catch(()=>{});loadVault()});
- const authClient=dbClient();if(authClient?.auth)authClient.auth.onAuthStateChange((event,session)=>{if(session?.user){setTimeout(()=>{loadState().then(renderStudio).catch(()=>{});loadVault()},0)}});
+ const authClient=dbClient();if(authClient?.auth)authClient.auth.onAuthStateChange((event,session)=>{if(session?.user){setTimeout(()=>{loadState().then(renderStudio).catch(()=>{});loadVault()},0)}else if(event==='SIGNED_OUT'){state=empty();providerRows=[];serviceRows=[];renderStudio();renderVault()}});
  document.addEventListener('click',e=>{if(e.target.closest('[data-page="vault"]'))loadVault();if(e.target.closest('[data-page="studio"]'))loadState().then(renderStudio).catch(()=>{})});
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
 })();
