@@ -51,7 +51,7 @@ grant all on table public.user_api_keys to service_role;
     themeLink = document.createElement('link');
     themeLink.id = 'ultra-premium-theme';
     themeLink.rel = 'stylesheet';
-    themeLink.href = './assets/css/ultra-premium-theme.css?v=1';
+    themeLink.href = './assets/css/ultra-premium-theme.css?v=2';
     document.head.appendChild(themeLink);
     body.classList.add('premium-active');
   }
