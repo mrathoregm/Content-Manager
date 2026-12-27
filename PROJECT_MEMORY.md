@@ -316,7 +316,7 @@ Before adding another feature, verify the live Creator Autopilot with a signed-i
   - `37356688931e051632d0b749e102c4b39ae5d4a8` — validation workflow paths
 
 ### Verified vs not yet verified
-- The new playbook and source changes are committed to `ai-studio-rebuild`.
+- The new playbook and source changes are committed to `ai-studio-rebuild`; latest verified validation workflow run passed.
 - The deployed Supabase `creator-brain` Edge Function has NOT been updated in production; its new code exists in the branch only.
 - The website frontend has NOT been merged to `main` or deployed to GitHub Pages.
 - No signed-in browser end-to-end test has been run for the new planner prompt, memory updates, delegated execution, or AI Connections.
@@ -331,5 +331,5 @@ Before adding another feature, verify the live Creator Autopilot with a signed-i
 - Trend research now attempts Tavily Search in keyless mode (`X-Tavily-Access-Mode: keyless`) when no `TAVILY_API_KEY` secret exists; if a key is present it uses Bearer auth. It keeps the existing Google News RSS fallback, deduplicates URLs, and sends result titles, URLs, dates, snippets and source types to Gemini.
 - Tavily keyless mode is rate-limited and may be unavailable under load. Optional API key can be added later as server-side `TAVILY_API_KEY`; the user has not been asked to add it yet. Official Tavily documentation currently states keyless Search/Extract is available for free with rate limits, and a free account offers 1,000 monthly credits without a credit card.
 - AI Connections Hub now identifies Tavily as the next web-search step after Gemini. Its live research integration has not yet been end-to-end tested.
-- Validation workflow now checks both browser JS modules and runs `deno check --no-lock` against both Creator Brain and Creator AI Edge Function source files. Workflow run status is not yet confirmed.
+- Validation workflow checks both browser JS modules and runs `deno check --no-lock` against both Creator Brain and Creator AI Edge Function source files. Initial type-check found a union-field issue and an EdgeRuntime type declaration gap; both were fixed. GitHub Actions run `52063186787` (commit `d8101606443daaaf4ad9da4652d6e0faaf9d1bdf`) completed successfully: browser syntax and both Edge Function type checks passed.
 - This new Creator AI source is in the branch only; no production Edge Function deployment has occurred.
