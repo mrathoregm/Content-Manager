@@ -13,6 +13,8 @@ on:
     branches: [main]
     paths:
       - "assets/js/core-intelligence.js"
+      - "assets/js/ai-connections.js"
+      - "CREATOR_BRAIN_PLAYBOOK.md"
       - "index.html"
       - "supabase/functions/creator-brain/**"
 jobs:
