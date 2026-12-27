@@ -125,6 +125,17 @@
     if(!steps.length)steps.push({agent:'Core Brain',task:'निर्देश समझना, संदर्भ देखना और अगला उचित कदम तय करना'});
     return {goal:text,category:intent.category,durationMinutes:Number(intent.duration),steps,approvalRequired:true,createdAt:new Date().toISOString()};
   }
+  async function askCoreBrain(message){
+    const context={learnedNotes:memory.learnedNotes.slice(-15),lastPlan:memory.lastPlan,recentTurns:memory.turns.slice(-8)};
+    const {data,error}=await db.functions.invoke('creator-brain',{body:{
+      message,
+      memory:JSON.stringify(context).slice(0,4800),
+      profile:String(el('niche')?.value||'Hindi creator for Indian audience').slice(0,1200)
+    }});
+    if(error)throw error;
+    if(data?.error)throw new Error(data.error);
+    return data;
+  }
   async function submit(){
     if(busy)return;
     const input=el('cmBrainInput'),text=input.value.trim();if(!text)return;
@@ -134,30 +145,45 @@
     if(/हमेशा|आगे से|ध्यान रखना|मेरी पसंद|मुझे .* पसंद|I prefer|always/i.test(text)){
       memory.learnedNotes.push(text.slice(0,500));memory.learnedNotes=memory.learnedNotes.slice(-20);persistMemory();
     }
-    const intent=classify(text),plan=buildPlan(text,intent);memory.lastPlan=plan;
-    addTurn('assistant','मैंने आपका उद्देश्य समझा: '+intent.category+' · लगभग '+intent.duration+' मिनट।\nयोजना: '+plan.steps.map((s,i)=>(i+1)+'. '+s.agent+' — '+s.task).join('\n')+'\n\nअब इसी योजना के अनुसार काम शुरू कर रहा हूँ।');
+    const intent=classify(text);
     const asksMemory=/(मेरी पसंद|क्या याद|याद है|पिछला काम|मेरे बारे में)/i.test(text);
     if(asksMemory){
       const notes=memory.learnedNotes.slice(-5).join(' · ')||'अभी तक आपकी कोई अतिरिक्त creator preference दर्ज नहीं है।';
       addTurn('assistant','मेरी workspace memory में '+memory.turns.filter(t=>t.role==='user').length+' हाल के निर्देश उपलब्ध हैं। पिछली दर्ज पसंद: '+notes+'। आप जो नई शैली या नियम बताएँगे, उसे आगे के काम में संदर्भ के रूप में रखूँगा।');
       return;
     }
-    if(!intent.makeVideo&&!intent.research&&!intent.script&&!intent.idea&&!intent.quality){
-      addTurn('assistant','आपका निर्देश मैंने समझ लिया और उसकी योजना बना दी है। अभी इस अनुरोध के लिए मौजूदा AI backend में अलग dedicated action नहीं है, इसलिए मैं कोई नकली AI परिणाम नहीं दिखाऊँगा। अगला काम बताइए—रिसर्च, आइडिया, स्क्रिप्ट या पूरा वीडियो workflow।');
+    let brain=null,plannerNote='';
+    try{brain=await askCoreBrain(text);}catch(error){plannerNote='AI planner अभी उपलब्ध नहीं था, इसलिए मैंने अपने local intent rules से fallback plan बनाया।';console.warn('Core Brain planner fallback:',error.message||error);}
+    const remoteActions=Array.isArray(brain?.plan)?brain.plan.map(x=>x.action).filter(Boolean):[];
+    const localPlan=buildPlan(text,intent);
+    const plan=brain?{
+      goal:text,category:intent.category,durationMinutes:Number(intent.duration),
+      summary:brain.summary,steps:brain.plan.map(x=>({agent:x.agent,task:x.reason+' · '+x.action})),
+      approvalRequired:true,createdAt:new Date().toISOString()
+    }:localPlan;
+    memory.lastPlan=plan;
+    const understood=brain?.response||('मैंने आपका उद्देश्य समझा: '+intent.category+' · लगभग '+intent.duration+' मिनट।');
+    addTurn('assistant',understood+(plannerNote?'\n'+plannerNote:'')+(plan.steps.length?'\nमेरी योजना:\n'+plan.steps.map((s,i)=>(i+1)+'. '+s.agent+' — '+s.task).join('\n'):''));
+    const actions=remoteActions.length?remoteActions:null;
+    if(!actions&&!intent.makeVideo&&!intent.research&&!intent.script&&!intent.idea&&!intent.quality){
+      addTurn('assistant','मैंने आपका निर्देश समझ लिया। इस काम के लिए अभी कोई सुरक्षित executable agent action नहीं चुना गया, इसलिए बिना जरूरी टूल के नकली परिणाम नहीं बनाऊँगा।');
       return;
     }
-    await executePlan(text,intent,plan);
+    if(actions&&actions.length===0)return;
+    await executePlan(text,intent,plan,actions);
   }
-  async function executePlan(topic,intent,plan){
+  async function executePlan(topic,intent,plan,plannedActions){
     busy=true;el('cmBrainSend').disabled=true;el('cmBrainState').textContent='● Working';el('cmBrainProgress').style.display='block';
     try{
-      const actions=[];
-      if(intent.makeVideo){actions.push('trend_research','ideas','script','production_pack','quality_check');}
-      else if(intent.research&&intent.idea)actions.push('trend_research','ideas');
-      else if(intent.research)actions.push('trend_research');
-      else if(intent.script)actions.push('script');
-      else if(intent.idea)actions.push('ideas');
-      else if(intent.quality)actions.push('quality_check');
+      const actions=plannedActions?.length?plannedActions.slice(0,5):[];
+      if(!actions.length){
+        if(intent.makeVideo)actions.push('trend_research','ideas','script','production_pack','quality_check');
+        else if(intent.research&&intent.idea)actions.push('trend_research','ideas');
+        else if(intent.research)actions.push('trend_research');
+        else if(intent.script)actions.push('script');
+        else if(intent.idea)actions.push('ideas');
+        else if(intent.quality)actions.push('quality_check');
+      }
       const outputs=[];
       for(let i=0;i<actions.length;i++){
         const action=actions[i];
@@ -171,8 +197,8 @@
         addTurn('assistant',labelAction(action)+' पूरा हुआ।\n'+raw.slice(0,2600));
       }
       memory.lastPlan={...plan,status:'completed',completedAt:new Date().toISOString(),completedActions:actions};
-      if(intent.makeVideo)memory.learnedNotes.push('वीडियो workflow चुना: '+intent.category+', '+intent.duration+' मिनट।');
-      addTurn('assistant',intent.makeVideo?'प्रारंभिक AI workflow पूरा हुआ। यह अभी production package और quality report है; वास्तविक MP4 render और publish अलग चरण हैं। वीडियो को सार्वजनिक करने से पहले आपका approval जरूरी रहेगा.':'आपका अनुरोधित चरण पूरा हुआ। परिणाम ऊपर दिए हैं।');
+      if(actions.includes('production_pack'))memory.learnedNotes.push('वीडियो workflow चुना: '+intent.category+', '+intent.duration+' मिनट।');
+      addTurn('assistant',actions.includes('production_pack')?'प्रारंभिक AI workflow पूरा हुआ। यह production package और quality report है; वास्तविक MP4 render और publish अलग चरण हैं। वीडियो को सार्वजनिक करने से पहले आपका approval जरूरी रहेगा।':'आपका अनुरोधित चरण पूरा हुआ। परिणाम ऊपर दिए हैं।');
     }catch(error){
       memory.lastPlan={...plan,status:'needs_attention',error:String(error.message||error)};
       addTurn('assistant','यहाँ काम रुक गया: '+String(error.message||error)+'। मैंने इसे अधूरा चिह्नित किया है; बिना सफल परिणाम के आगे का चरण नहीं चलाऊँगा।');
