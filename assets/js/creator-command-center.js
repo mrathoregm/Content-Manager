@@ -6,11 +6,11 @@
  const activeUser=()=>{try{return typeof user!=='undefined'?user:window.user||null}catch(_){return window.user||null}};
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const STEPS=[
-  {title:'Idea & Trend Search',short:'Trend Search',action:'trend_research',color:'#06B6D4',hint:'Topic, angle and sources'},
+  {title:'Idea & Trend Search',short:'Idea',action:'trend_research',color:'#06B6D4',hint:'Topic, angle and sources'},
   {title:'Script & Captions',short:'Script',action:'script',color:'#F43F5E',hint:'Hook, narration and tags'},
-  {title:'Video & Image Prompts',short:'Visuals',action:'production_pack',color:'#8B5CF6',hint:'Scene-by-scene prompts'},
-  {title:'Audio, Voice & Meme Cues',short:'Audio',action:'meme_audio_research',color:'#F59E0B',hint:'Voice, music and timing'},
-  {title:'Safety & Final Pack',short:'Final Pack',action:'quality_check',color:'#10B981',hint:'Copyright and final checks'}
+  {title:'Video & Image Prompts',short:'Video Prompts',action:'production_pack',color:'#8B5CF6',hint:'Scene-by-scene prompts'},
+  {title:'Audio, Voice & Meme Cues',short:'Audio & Meme',action:'meme_audio_research',color:'#F59E0B',hint:'Voice, music and timing'},
+  {title:'Safety & Final Pack',short:'Safety & Pack',action:'quality_check',color:'#10B981',hint:'Copyright and final checks'}
  ];
  const empty=()=>({topic:'',active:0,auto:false,steps:STEPS.map(()=>({status:'idle',output:'',edit:false,refine:'',approvedAt:null,updatedAt:null}))});
  let state=empty(),saving=false,running=false,providerRows=[],serviceRows=[];
@@ -61,7 +61,7 @@
   root.innerHTML=`
    <div class="cm-shell-card">
     <div class="cm-toolbar"><input id="cmPipelineTopic" placeholder="Enter your video idea or topic..." value="${esc(state.topic)}"><span class="cm-tag">${state.steps.filter(x=>x.status==='done').length}/5 Done</span></div>
-    <div id="studio-step-index" class="cm-step-index slide-track" style="margin-top:14px">${STEPS.map((s,i)=>`<button type="button" data-step-index="${i}" class="step-pill-btn ${i===state.active?'active':''}" style="--step:${s.color}"><b>0${i+1} · ${s.short}</b><small>${statusLabel(state.steps[i])}</small></button>`).join('')}</div>
+    <div id="studio-step-index" class="cm-step-index slide-track" style="margin-top:14px">${STEPS.map((s,i)=>`<button type="button" data-step-index="${i}" class="step-pill-btn ${i===state.active?'active':''}" style="--step:${s.color}"><b>0${i+1} · ${s.short}${i<4?" →":""}</b><small>${statusLabel(state.steps[i])}</small></button>`).join('')}</div>
    </div>
    <article class="cm-step-card" style="--step:${meta.color}">
     <div class="cm-step-top"><div><div class="eyebrow">STEP 0${state.active+1} / 05</div><h2>${meta.title}</h2><div class="muted" style="font-size:10px;margin-top:5px">${meta.hint}</div></div><span class="cm-step-status">${statusLabel(active)}</span></div>
