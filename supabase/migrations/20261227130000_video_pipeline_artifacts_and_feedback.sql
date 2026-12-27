@@ -25,4 +25,3 @@ on public.video_pipeline_feedback for select to authenticated
 using ((select auth.uid())=owner_id);
 
 comment on table public.video_pipeline_feedback is 'Owner feedback and stage-specific repair requests; private to the job owner.';
-comment on bucket storage.buckets is 'Private bucket for chunked Content Manager pipeline artifacts.';
