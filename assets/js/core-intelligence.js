@@ -193,6 +193,8 @@
         else if(intent.quality)actions.push('quality_check');
       }
       const outputs=[];
+      let needsAttention=false, finalQualityVerdict=null;
+      const parseGuardianReport=value=>{try{return JSON.parse(String(value||"").trim().replace(/^\\x60\\x60\\x60(?:json)?\\s*/i,"").replace(/\\s*\\x60\\x60\\x60$/,""))}catch(_){return null}};
       for(let i=0;i<actions.length;i++){
         const action=actions[i];
         el('cmBrainState').textContent='● '+(i+1)+'/'+actions.length+' '+action.replace('_',' ');
@@ -202,11 +204,56 @@
         if(!result)throw new Error('The '+action+' step did not return a successful result. Check the existing AI agent output and retry.');
         outputs.push({action,result});
         const raw=typeof result.output==='string'?result.output:JSON.stringify(result.output||result);
-        addTurn('assistant',labelAction(action)+' पूरा हुआ।\n'+raw.slice(0,2600));
+        if(action==='quality_check'){
+          const report=parseGuardianReport(raw);
+          if(report){
+            finalQualityVerdict=String(report.verdict||'UNKNOWN').toUpperCase();
+            addTurn('assistant','Guardian verdict: '+finalQualityVerdict+'\\n'+String(report.summary||'')+(Array.isArray(report.issues)?'\\n'+report.issues.map(x=>'• '+String(x.issue||'')+' → '+String(x.fix||'')).join('\\n'):''));
+            if(finalQualityVerdict==='AVOID'){
+              needsAttention=true;
+              addTurn('assistant','यह draft safety, rights या policy के कारण रोक दिया गया है। इसे publish नहीं किया जाएगा; पहले मानव समीक्षा जरूरी है।');
+              break;
+            }
+            if(finalQualityVerdict==='REVISE'&&String(report.revision_brief||'').trim()){
+              addTurn('assistant','Guardian ने सुधार योग्य कमियाँ पकड़ी हैं। मैं एक सीमित automatic revision कर रहा हूँ और फिर दोबारा जाँचूँगा।');
+              const repairContext=(topic+'\\nPREVIOUS AGENT OUTPUTS:\\n'+outputs.slice(-3).map(x=>x.action+': '+String(x.result?.output||'').slice(0,2200)).join('\\n')+'\\nGUARDIAN REVISION BRIEF:\\n'+String(report.revision_brief)+'\\nISSUES:\\n'+JSON.stringify(report.issues||[])).slice(0,9500);
+              const repaired=await runCreatorAI('revise_content',repairContext);
+              if(!repaired){
+                needsAttention=true;
+                addTurn('assistant','स्वतः सुधार पूरा नहीं हो सका। पुराना draft सुरक्षित है; इसे अधूरा मानकर मानव समीक्षा के लिए रोक दिया है।');
+                break;
+              }
+              outputs.push({action:'revise_content',result:repaired});
+              const revisedText=typeof repaired.output==='string'?repaired.output:JSON.stringify(repaired.output||repaired);
+              addTurn('assistant','Self-correction editor ने एक revision तैयार किया।\\n'+revisedText.slice(0,2200));
+              const recheck=await runCreatorAI('quality_check',(repairContext+'\\nREVISED DRAFT:\\n'+revisedText).slice(0,9500));
+              if(!recheck){
+                needsAttention=true;
+                addTurn('assistant','Revision के बाद Guardian की दोबारा जाँच नहीं हो सकी। इसे approved नहीं माना जाएगा।');
+                break;
+              }
+              outputs.push({action:'quality_check_recheck',result:recheck});
+              const recheckText=typeof recheck.output==='string'?recheck.output:JSON.stringify(recheck.output||recheck);
+              const finalReport=parseGuardianReport(recheckText);
+              finalQualityVerdict=String(finalReport?.verdict||'UNKNOWN').toUpperCase();
+              addTurn('assistant','दूसरी Guardian जाँच: '+finalQualityVerdict+'\\n'+String(finalReport?.summary||recheckText).slice(0,1500));
+              if(finalQualityVerdict!=='PASS'){
+                needsAttention=true;
+                addTurn('assistant','एक automatic सुधार और दोबारा जाँच के बाद भी कुछ बातें बाकी हैं। मैंने आगे का काम रोक दिया है; अब तुम्हारी समीक्षा चाहिए।');
+                break;
+              }
+            }
+          }
+        }
       }
-      memory.lastPlan={...plan,status:'completed',completedAt:new Date().toISOString(),completedActions:actions};
-      if(actions.includes('production_pack'))memory.learnedNotes.push('वीडियो workflow चुना: '+intent.category+', '+intent.duration+' मिनट।');
-      addTurn('assistant',actions.includes('production_pack')?'प्रारंभिक AI workflow पूरा हुआ। यह production package और quality report है; वास्तविक MP4 render और publish अलग चरण हैं। वीडियो को सार्वजनिक करने से पहले आपका approval जरूरी रहेगा।':'आपका अनुरोधित चरण पूरा हुआ। परिणाम ऊपर दिए हैं।');
+      if(needsAttention){
+        memory.lastPlan={...plan,status:'needs_attention',completedAt:new Date().toISOString(),completedActions:outputs.map(x=>x.action),qualityVerdict:finalQualityVerdict};
+        addTurn('assistant','Workflow अधूरा रखा गया है। कोई public publishing नहीं हुई। पहले बची हुई quality/safety समस्या की समीक्षा करें।');
+      }else{
+        memory.lastPlan={...plan,status:'completed',completedAt:new Date().toISOString(),completedActions:outputs.map(x=>x.action),qualityVerdict:finalQualityVerdict};
+        if(outputs.some(x=>x.action==='production_pack'))memory.learnedNotes.push('वीडियो workflow चुना: '+intent.category+', '+intent.duration+' मिनट।');
+        addTurn('assistant',outputs.some(x=>x.action==='production_pack')?'प्रारंभिक AI workflow पूरा हुआ। यह production package और Guardian review है; वास्तविक MP4 render और publish अलग चरण हैं। वीडियो को सार्वजनिक करने से पहले तुम्हारा approval जरूरी रहेगा।':'आपका अनुरोधित चरण पूरा हुआ। परिणाम ऊपर दिए हैं।');
+      }
     }catch(error){
       memory.lastPlan={...plan,status:'needs_attention',error:String(error.message||error)};
       addTurn('assistant','यहाँ काम रुक गया: '+String(error.message||error)+'। मैंने इसे अधूरा चिह्नित किया है; बिना सफल परिणाम के आगे का चरण नहीं चलाऊँगा।');
@@ -214,7 +261,7 @@
       busy=false;el('cmBrainSend').disabled=false;el('cmBrainState').textContent='● Ready';el('cmBrainProgress').style.display='none';persistMemory();
     }
   }
-  function labelAction(action){return ({trend_research:'Scout रिसर्च',ideas:'Storysmith आइडिया',script:'स्क्रिप्ट',production_pack:'Studio production pack',quality_check:'Guardian जाँच'})[action]||action;}
+  function labelAction(action){return ({trend_research:'Scout रिसर्च',ideas:'Storysmith आइडिया',script:'स्क्रिप्ट',production_pack:'Studio production pack',quality_check:'Guardian जाँच',revise_content:'स्वतः सुधार'})[action]||action;}
 
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
   if(typeof db!=='undefined'&&db?.auth){
