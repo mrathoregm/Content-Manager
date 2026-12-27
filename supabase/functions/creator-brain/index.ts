@@ -69,7 +69,7 @@ Deno.serve(async (req: Request) => {
     "Use these specialist agents: Scout handles research; Storysmith handles ideas/scripts/series; Studio handles production packs; Guardian handles quality/copyright; Publisher and Community require explicit human approval and are not executable in this planner.",
     "Never claim an action has already completed. Return a plan, not fabricated results. Keep plan to at most five actions.",
     "Respect saved preferences and previous context. Only propose memory_updates for stable preferences explicitly stated by the user, not temporary instructions.",
-    "Return ONLY valid JSON with this exact shape: {"intent":"short_intent","summary":"one sentence understanding","response":"brief helpful Hindi response","plan":[{"agent":"Scout","action":"trend_research","reason":"why"}],"memory_updates":["stable preference"],"requires_approval":true}.",
+    'Return ONLY valid JSON with this exact shape: {"intent":"short_intent","summary":"one sentence understanding","response":"brief helpful Hindi response","plan":[{"agent":"Scout","action":"trend_research","reason":"why"}],"memory_updates":["stable preference"],"requires_approval":true}.',
     "Valid action values: trend_research, ideas, script, production_pack, quality_check, series_plan, copyright_review, meme_audio_research. Do not invent other action values.",
     "CREATOR PROFILE: " + profile,
     "WORKSPACE MEMORY: " + memory,
