@@ -1,0 +1,154 @@
+/* Private Video Pipeline Studio. Secrets are sent only to authenticated Supabase functions. */
+(() => {
+ 'use strict';
+ const ROOT_ID='cmPipelineStudio', SECRET_FN='manage-video-pipeline-secrets', JOB_FN='video-job-control';
+ const $=id=>document.getElementById(id);
+ const safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const secrets=[
+  ['azure_speech_key','Microsoft Azure Speech Key','password','Voice'],
+  ['azure_speech_region','Azure Speech Region','text','Voice'],
+  ['tavily_api_key','Tavily Search API Key','password','Research'],
+  ['serper_api_key','Serper API Key','password','Research'],
+  ['cloudinary_cloud_name','Cloudinary Cloud Name','text','Preview storage'],
+  ['cloudinary_api_key','Cloudinary API Key','password','Preview storage'],
+  ['cloudinary_api_secret','Cloudinary API Secret','password','Preview storage'],
+  ['pexels_api_key','Pexels API Key','password','Stock video'],
+  ['pixabay_api_key','Pixabay API Key','password','Stock video'],
+  ['cloudflare_account_id','Cloudflare Account ID','text','Optional image generation'],
+  ['cloudflare_api_token','Cloudflare Workers AI Token','password','Optional image generation']
+ ];
+ const styles=[
+ '#cmPipelineStudio{display:grid;gap:14px;margin:0 0 16px}',
+ '#cmPipelineStudio .psCard{padding:18px;border:1px solid #ffffff18;border-radius:19px;background:linear-gradient(145deg,#151f36,#101729)}',
+ '#cmPipelineStudio .psHead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:13px}',
+ '#cmPipelineStudio h3{font:800 13px Manrope;margin:0}',
+ '#cmPipelineStudio .psSub{font-size:10px;line-height:1.65;color:#91a0be;margin:6px 0 12px}',
+ '#cmPipelineStudio .psGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}',
+ '#cmPipelineStudio .psField{display:grid;gap:6px;min-width:0}',
+ '#cmPipelineStudio .psField label{font-size:10px;color:#cbd5eb}',
+ '#cmPipelineStudio input,#cmPipelineStudio select{width:100%;min-width:0;box-sizing:border-box;border:1px solid #ffffff20;border-radius:10px;background:#0b1222;color:#eef3ff;padding:11px 12px;font:12px "DM Sans",sans-serif}',
+ '#cmPipelineStudio .psHint{font-size:9px;color:#8190ad;line-height:1.5}',
+ '#cmPipelineStudio .psGroup{font-size:9px;letter-spacing:1.5px;text-transform:uppercase;color:#58e5dc;font-weight:800;margin:16px 0 8px}',
+ '#cmPipelineStudio .psKeyRow,#cmPipelineStudio .psJobRow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #ffffff10}',
+ '#cmPipelineStudio .psKeyRow b,#cmPipelineStudio .psJobRow b{display:block;font-size:10px}',
+ '#cmPipelineStudio .psKeyRow small,#cmPipelineStudio .psJobRow small{display:block;color:#8e9bb8;font-size:9px;margin-top:4px;overflow-wrap:anywhere}',
+ '#cmPipelineStudio .psResult{font-size:10px;line-height:1.6;padding:10px 12px;border-radius:10px;background:#ffffff08;margin-top:10px;white-space:pre-wrap}',
+ '#cmPipelineStudio .psResult.ok{border:1px solid #58d6a344;color:#a8f0d2}#cmPipelineStudio .psResult.bad{border:1px solid #ff9c7844;color:#ffc2a8}',
+ '#cmPipelineStudio .psBtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}',
+ '#cmPipelineStudio .psBtn{border:0;border-radius:10px;padding:10px 13px;font-size:10px;font-weight:800;color:#07101b;background:linear-gradient(110deg,#58e5dc,#9b7cff);cursor:pointer}',
+ '#cmPipelineStudio .psBtn.secondary{background:#19233b;border:1px solid #ffffff18;color:#e8edff}#cmPipelineStudio .psBtn.danger{background:#351f2a;border:1px solid #ff9c7844;color:#ffc2a8}',
+ '#cmPipelineStudio .psBtn:disabled{opacity:.45;cursor:not-allowed}',
+ '#cmPipelineStudio .psCheck{display:flex;align-items:flex-start;gap:8px;font-size:9px;color:#aab6d0;line-height:1.5;margin-top:10px}#cmPipelineStudio .psCheck input{width:auto;margin-top:1px}',
+ '#cmPipelineStudio .psPreview{width:100%;max-height:520px;background:#05070d;border-radius:13px;margin-top:12px}',
+ '#cmPipelineStudio .psEmpty{padding:16px;border:1px dashed #ffffff20;border-radius:12px;color:#8996b3;font-size:10px}',
+ '@media(max-width:600px){#cmPipelineStudio .psGrid{grid-template-columns:1fr}#cmPipelineStudio .psCard{padding:14px}}'
+ ].join('');
+ let mounted=false,loading=false;
+ function client(){try{return typeof db!=='undefined'?db:window.db||null}catch(_){return window.db||null}}
+ function activeUser(){try{return typeof user!=='undefined'?user:window.user||null}catch(_){return window.user||null}}
+ async function invoke(fn,body){
+  const c=client();if(!c||!activeUser())throw new Error('पहले Content Manager में sign in करें।');
+  const r=await c.functions.invoke(fn,{body});if(r.error)throw r.error;if(r.data?.error)throw new Error(r.data.error);return r.data;
+ }
+ function render(){
+  const root=$(ROOT_ID);if(!root)return;
+  const groups=[...new Set(secrets.map(x=>x[3]))];
+  let html='<style>'+styles+'</style>';
+  html+='<div class="psCard"><div class="psHead"><div><div class="eyebrow">PRIVATE AUTOMATION · SECURE VAULT</div><h3>API Keys & Settings Manager</h3></div><span class="pill">Vault encrypted</span></div>';
+  html+='<p class="psSub">Keys are sent only to authenticated Supabase functions and stored in Supabase Vault. They are never saved in browser localStorage or GitHub workflow inputs. Saving a key does not test it or use generation quota.</p>';
+  groups.forEach(group=>{
+   html+='<div class="psGroup">'+safe(group)+'</div><div class="psGrid">';
+   secrets.filter(x=>x[3]===group).forEach(s=>{
+    html+='<div class="psField"><label for="ps-'+s[0]+'">'+safe(s[1])+'</label><input id="ps-'+s[0]+'" type="'+s[2]+'" autocomplete="off" placeholder="'+(s[2]==='password'?'Paste key here':'Enter value')+'"><span class="psHint">'+(s[0]==='azure_speech_region'?'Use the region shown in your Azure Speech resource.':'Optional provider credential.')+'</span><button class="psBtn secondary" type="button" data-save-secret="'+s[0]+'">Save securely</button></div>';
+   });
+   html+='</div>';
+  });
+  html+='<div id="psSecretStatus" class="psResult" style="display:none"></div><div class="psGroup">Saved credentials</div><div id="psSavedSecrets"><div class="psEmpty">Loading saved-key status…</div></div></div>';
+  html+='<div class="psCard"><div class="psHead"><div><div class="eyebrow">STAGES 1–6 · EXPLICIT RUN</div><h3>Video Automation Job</h3></div><span class="pill">Human review required</span></div>';
+  html+='<p class="psSub">A job runs only after you press Create Video Job. Voiceover is generated and measured before video assets are assembled. Publishing remains disabled.</p>';
+  html+='<div class="psGrid"><div class="psField"><label for="psTopic">Topic / video idea</label><input id="psTopic" maxlength="500" placeholder="उदाहरण: हरियाणवी परिवार की मजेदार कहानी"></div>';
+  html+='<div class="psField"><label for="psLanguage">Voice language</label><select id="psLanguage"><option>Hindi/Hinglish</option><option>Hindi</option><option>English (India)</option></select></div>';
+  html+='<div class="psField"><label for="psDuration">Target length</label><select id="psDuration"><option value="1">1 minute</option><option value="3" selected>3 minutes</option><option value="5">5 minutes</option><option value="8">8 minutes</option><option value="10">10 minutes</option></select></div>';
+  html+='<div class="psField"><label for="psHandle">Social handle watermark</label><input id="psHandle" maxlength="80" placeholder="@yourhandle"></div></div>';
+  html+='<label class="psCheck"><input id="psGeminiFree" type="checkbox"> I confirm my Gemini API project is on the no-billing free tier.</label>';
+  html+='<label class="psCheck"><input id="psCloudinaryFree" type="checkbox"> I confirm my Cloudinary account is on the free plan and accept preview quota usage.</label>';
+  html+='<label class="psCheck"><input id="psCloudflareFree" type="checkbox"> I confirm my Cloudflare Workers AI allocation is free and enable optional image fallback.</label>';
+  html+='<div class="psBtns"><button id="psCreateJob" class="psBtn" type="button">✦ Create Video Job</button><button id="psRefreshJobs" class="psBtn secondary" type="button">Refresh jobs</button></div>';
+  html+='<div id="psJobStatus" class="psResult" style="display:none"></div><div class="psGroup">Recent jobs</div><div id="psJobs"><div class="psEmpty">Loading jobs…</div></div></div>';
+  html+='<div class="psCard"><div class="psHead"><div><div class="eyebrow">STAGE 7 · OWNER REVIEW</div><h3>Preview & Supervisor Review</h3></div><span id="psReviewStatus" class="pill">No job selected</span></div><div id="psReviewBody" class="psEmpty">Select a completed job to inspect its script, research sources, voice provider and hosted preview.</div></div>';
+  root.innerHTML=html;
+  root.querySelectorAll('[data-save-secret]').forEach(b=>b.addEventListener('click',()=>saveSecret(b.dataset.saveSecret,b)));
+  $('psCreateJob').addEventListener('click',createJob);$('psRefreshJobs').addEventListener('click',refreshJobs);
+ }
+ function statusBox(id,message,kind=''){const el=$(id);if(!el)return;el.style.display='block';el.className='psResult '+kind;el.textContent=message;}
+ async function refreshSecrets(){
+  const data=await invoke(SECRET_FN,{action:'list'}),items=Array.isArray(data.keys)?data.keys:[];
+  const box=$('psSavedSecrets');if(!box)return;
+  if(!items.length){box.innerHTML='<div class="psEmpty">No additional pipeline keys saved yet.</div>';return;}
+  box.innerHTML=items.map(x=>{
+   const label=secrets.find(s=>s[0]===x.secret_name)?.[1]||x.secret_name;
+   return '<div class="psKeyRow"><div><b>'+safe(label)+'</b><small>'+safe(x.masked_key||'Saved securely')+' · '+safe(x.updated_at||'')+'</small></div><button type="button" class="psBtn danger" data-remove-secret="'+safe(x.secret_name)+'">Remove</button></div>';
+  }).join('');
+  box.querySelectorAll('[data-remove-secret]').forEach(b=>b.addEventListener('click',()=>removeSecret(b.dataset.removeSecret)));
+ }
+ async function saveSecret(name,button){
+  const input=$('ps-'+name),value=input?.value?.trim()||'';if(!value){statusBox('psSecretStatus','पहले key/value डालें।','bad');return;}
+  button.disabled=true;button.textContent='Saving securely…';
+  try{await invoke(SECRET_FN,{action:'save',secret_name:name,secret_value:value});input.value='';statusBox('psSecretStatus','Saved '+name+' securely in Supabase Vault. No provider test was run.','ok');await refreshSecrets();}
+  catch(e){statusBox('psSecretStatus','Save failed: '+(e.message||String(e)),'bad');}
+  finally{button.disabled=false;button.textContent='Save securely';}
+ }
+ async function removeSecret(name){
+  if(!confirm('Remove '+name+' from Supabase Vault?'))return;
+  try{await invoke(SECRET_FN,{action:'delete',secret_name:name});statusBox('psSecretStatus','Removed '+name+' from Vault.','ok');await refreshSecrets();}
+  catch(e){statusBox('psSecretStatus','Remove failed: '+(e.message||String(e)),'bad');}
+ }
+ async function createJob(){
+  if(loading)return;const topic=$('psTopic').value.trim();if(!topic){statusBox('psJobStatus','पहले video topic लिखें।','bad');return;}
+  const brief={topic,language:$('psLanguage').value,duration_minutes:Number($('psDuration').value),
+   social_handle:$('psHandle').value.trim().replace(/^@/,''),cta:'Like • Share • Subscribe / Follow',
+   gemini_free_tier_confirmed:$('psGeminiFree').checked,cloudinary_free_plan_confirmed:$('psCloudinaryFree').checked,
+   cloudflare_free_allocation_confirmed:$('psCloudflareFree').checked,approval_required:true,publish_allowed:false};
+  loading=true;$('psCreateJob').disabled=true;statusBox('psJobStatus','Creating your private video job…');
+  try{const data=await invoke(JOB_FN,{action:'create',brief});statusBox('psJobStatus','Job queued: '+data.job.id+'. Worker checks the queue every 15 minutes.','ok');await refreshJobs();}
+  catch(e){statusBox('psJobStatus','Could not create job: '+(e.message||String(e)),'bad');}
+  finally{loading=false;$('psCreateJob').disabled=false;}
+ }
+ async function refreshJobs(){
+  try{
+   const data=await invoke(JOB_FN,{action:'list'}),jobs=Array.isArray(data.jobs)?data.jobs:[],box=$('psJobs');if(!box)return;
+   if(!jobs.length){box.innerHTML='<div class="psEmpty">No video jobs yet. Create one above when ready.</div>';return;}
+   box.innerHTML=jobs.map(j=>'<div class="psJobRow"><div><b>'+safe(j.status.replaceAll('_',' ').toUpperCase())+'</b><small>'+safe(j.id)+' · '+safe(new Date(j.created_at).toLocaleString())+(j.error_message?' · '+safe(j.error_message):'')+'</small></div><div class="psBtns"><button type="button" class="psBtn secondary" data-view-job="'+safe(j.id)+'">View</button>'+(j.status==='queued'?'<button type="button" class="psBtn danger" data-cancel-job="'+safe(j.id)+'">Cancel</button>':'')+'</div></div>').join('');
+   box.querySelectorAll('[data-view-job]').forEach(b=>b.addEventListener('click',()=>viewJob(b.dataset.viewJob)));
+   box.querySelectorAll('[data-cancel-job]').forEach(b=>b.addEventListener('click',()=>cancelJob(b.dataset.cancelJob)));
+  }catch(e){const box=$('psJobs');if(box)box.innerHTML='<div class="psEmpty">Could not load jobs: '+safe(e.message||String(e))+'</div>';}
+ }
+ async function cancelJob(id){
+  try{const d=await invoke(JOB_FN,{action:'cancel',job_id:id});statusBox('psJobStatus',d.cancelled?'Queued job cancelled.':'Job already claimed; it cannot be cancelled from the queue.','ok');await refreshJobs();}
+  catch(e){statusBox('psJobStatus','Cancel failed: '+(e.message||String(e)),'bad');}
+ }
+ async function viewJob(id){
+  const data=await invoke(JOB_FN,{action:'status',job_id:id}),job=data.job;if(!job){statusBox('psJobStatus','Job not found.','bad');return;}
+  $('psReviewStatus').textContent=job.status.replaceAll('_',' ');
+  if(!job.result||!Object.keys(job.result).length){$('psReviewBody').innerHTML='<div class="psEmpty">Job '+safe(job.status)+'. '+safe(job.error_message||'No result yet.')+'</div>';return;}
+  const r=job.result,ai=r.ai||{},audio=Object.values(r.audio||{}),research=r.research||{},sources=Array.isArray(research.sources)?research.sources:[],preview=job.preview_url||(r.cloudinary||{}).secure_url||'';
+  const sourceHtml=sources.slice(0,8).map(s=>'<li><a href="'+safe(s.url)+'" target="_blank" rel="noopener noreferrer">'+safe(s.title||s.url)+'</a></li>').join('');
+  $('psReviewBody').innerHTML='<b>'+safe(r.title||'Video draft')+'</b><p class="psSub">Text AI: '+safe(ai.provider||'unknown')+' / '+safe(ai.model||'')+' · Search: '+safe((research.search_methods||[]).join(', ')||'No live sources')+' · Duration: '+safe(r.total_duration_seconds||'?')+' sec</p>'+
+   (preview?'<video class="psPreview" controls playsinline src="'+safe(preview)+'"></video>':'<div class="psEmpty">No hosted preview URL. Save Cloudinary free-plan credentials and confirm usage when creating a new job to receive a hosted preview.</div>')+
+   '<div class="psGroup">Script & scenes</div><ol>'+((r.scenes||[]).map(s=>'<li><b>'+safe(s.scene_id)+'</b>: '+safe(s.voiceover_text)+'</li>').join(''))+'</ol>'+
+   '<div class="psGroup">Voice generation</div><p class="psSub">'+safe([...new Set(audio.map(a=>a.provider))].join(', ')||'No audio metadata')+' · ffprobe measured scene durations.</p>'+
+   '<div class="psGroup">Research sources</div><ul>'+sourceHtml+'</ul><p class="psSub">Rights review required. Publishing remains disabled.</p>';
+ }
+ async function init(){
+  if(mounted)return;mounted=true;render();
+  try{await refreshSecrets();}catch(e){statusBox('psSecretStatus','Sign in to manage keys: '+(e.message||String(e)),'bad');}
+  await refreshJobs();setInterval(()=>{if(document.visibilityState==='visible'&&activeUser())refreshJobs();},30000);
+ }
+ function mount(){
+  const page=$('page-production');if(!page)return;
+  if(!$(ROOT_ID)){const node=document.createElement('div');node.id=ROOT_ID;page.insertBefore(node,page.children[1]||null);}
+  init();
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
+ window.ContentManagerPipelineStudio={refreshJobs,refreshSecrets,viewJob};
+})();
