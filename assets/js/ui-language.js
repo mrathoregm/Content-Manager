@@ -1,0 +1,190 @@
+/* Lightweight bilingual UI text layer. Keeps generated/user content untouched unless it matches a known interface label. */
+(() => {
+  'use strict';
+  const pairs = [
+    ["AI Video Studio","आपका AI वीडियो स्टूडियो"],
+
+    ["Autopilot आपके लिए Hindi script बनाएगा...","Autopilot will prepare your Hindi script..."],
+    ["AI video generator नीचे खुलता है। Free external generator को इस website से remotely start या उसकी generated file को अपने-आप save करना अभी संभव नहीं है।","The external AI video generator opens below. Remote generation and automatic file saving are not available in the current integration."],
+    ["यह edit decision sheet है। वास्तविक video file में meme/audio mix करने के लिए rendering engine integration अभी बाकी है।","This is an edit decision sheet. Meme/audio mixing in the rendered video still requires the rendering integration."],
+    ["AI caption और hashtags यहाँ आएँगे।","AI captions and hashtags will appear here."],
+    ["इस free generator को website से पूरी तरह auto-start करने के लिए Hugging Face token की secure connection चाहिए। अभी यह embed/manual mode में है; AI prompt पहले से तैयार करेगा।","A secure Hugging Face token is required to start this generator automatically. It currently runs in embedded/manual mode; AI prepares the prompt."],
+    ["Autopilot यहाँ video prompt अपने आप भरेगा...","Autopilot will prepare the video prompt here..."],
+    ["Generator में prompt डालकर Generate दबाएँ और MP4 डाउनलोड करें; फिर Review & Publish में preview के लिए चुनें।","Enter the prompt in the generator, select Generate and download the MP4. Then select it in Review & Publish for preview."],
+    ["पहले video category चुनें।","Select a video category first."],
+    ["पहले video topic लिखें।","Enter a video topic first."],
+    ["पहले key/value डालें।","Enter a key or value first."],
+    ["चरण 1/6 · AI वेब पर ताज़ा और category-specific जानकारी खोज रहा है…","Stage 1/6 · Researching current, category-specific information…"],
+    ["चरण 2/6 · AI ideas और meme/audio research साथ-साथ कर रहा है…","Stage 2/6 · Generating ideas and researching meme/audio assets…"],
+    ["चरण 3/6 · सबसे मजबूत idea चुनकर Hindi script, caption और hashtags लिख रहा है…","Stage 3/6 · Selecting the strongest idea and writing the Hindi script, caption and hashtags…"],
+    ["चरण 4/6 · Script, meme और sound को जोड़कर storyboard तथा edit timeline बना रहा है…","Stage 4/6 · Building the storyboard and edit timeline from the script, memes and audio…"],
+    ["चरण 4/6 · Storyboard, scene prompts, meme insertion और audio mixing timeline बना रहा है…","Stage 4/6 · Creating the storyboard, scene prompts, meme placements and audio mix timeline…"],
+    ["चरण 5/6 · Quality, factual accuracy और copyright risk साथ-साथ जाँच रहा है…","Stage 5/6 · Reviewing quality, factual accuracy and copyright risk…"],
+    ["चरण 6/6 · Research, ideas और पूरा video draft आपके workspace में save कर रहा है…","Stage 6/6 · Saving the research, ideas and complete video draft to your workspace…"],
+    ["✓ तैयार · Research, पाँच ideas, Hindi script, caption, hashtags, meme/audio research, edit plan और safety checks save हो गए। अब Video Studio में final video render/preview करें।","✓ Ready · Research, five ideas, the Hindi script, caption, hashtags, meme/audio research, edit plan and safety checks have been saved. Render and preview the final video in Video Studio."],
+    ["AI ने पूरा Hindi video draft तैयार कर दिया।","AI has prepared the complete Hindi video draft."],
+    ["रुक गया:","Stopped:"],
+    ["Research पूरी नहीं हुई।","Research did not complete."],
+    ["Video ideas नहीं बन पाए।","Video ideas could not be generated."],
+    ["Meme/audio research पूरी नहीं हुई।","Meme/audio research did not complete."],
+    ["AI ने पाँच valid ideas नहीं दिए; इस run को अधूरा रखा गया।","AI did not return five valid ideas. This run was left incomplete."],
+    ["Script और caption तैयार नहीं हुए।","The script and caption were not generated."],
+    ["Script खाली मिला।","The script was empty."],
+    ["Production/edit plan तैयार नहीं हुआ।","The production/edit plan was not generated."],
+    ["Quality review पूरी नहीं हुई।","The quality review did not complete."],
+    ["Copyright review पूरी नहीं हुई।","The copyright review did not complete."],
+    ["कोई verified sound option नहीं मिला।","No verified sound option was found."],
+    ["Sound result parse नहीं हुआ; original voice/SFX fallback इस्तेमाल करें।","The audio result could not be parsed. Use original voice/SFX as the fallback."],
+    ["Sound research तैयार है। Rights status हर asset के लिए verify करें।","Audio research is ready. Verify the rights status of every asset."],
+    ["कोई verified external sound नहीं मिला।","No verified external sound was found."],
+    ["AI original voice, music cue और sound effects को प्राथमिकता देगा।","AI will prioritize original voice, music cues and sound effects."],
+    ["चुना गया: ","Selected: "],
+    [" · अब AI खुद research करके पूरा video draft तैयार करेगा।"," · AI will now research and prepare the video draft."],
+    ["✦ AI वीडियो तैयार कर रहा है…","✦ Preparing your video…"],
+    ["Preview ready: ","Preview ready: "],
+    ["इसे पूरा देखकर ही Review & Publish में approval दें।","Watch the full video before approving it in Review & Publish."],
+    ["पहले इसी draft का Open in Video Studio बटन दबाएँ।","Open this draft in Video Studio first."],
+    ["पहले इसी draft की final MP4 चुनें और पूरा video देखें।","Select this draft's final MP4 and watch the full video first."],
+    ["इस draft के लिए final MP4 चुनें।","Select the final MP4 for this draft."],
+    ["कुछ शुरुआती काम save हुआ है; library में जाँचें।","Some initial work was saved. Check your library."]
+
+    ["Production Workflow","प्रोडक्शन वर्कफ़्लो"],
+    ["AI-POWERED CONTENT PIPELINE","AI-संचालित कंटेंट पाइपलाइन"],
+    ["Manual review","मैन्युअल समीक्षा"],
+    ["Automatic execution","स्वचालित संचालन"],
+    ["Automatic: OFF","ऑटोमैटिक: बंद"],
+    ["Automatic: ON","ऑटोमैटिक: चालू"],
+    ["Your workflow stages will appear here when a task starts.","काम शुरू होने पर आपके workflow के चरण यहाँ दिखाई देंगे।"],
+    ["Describe the content you want to create…","बताएँ कि आप किस तरह का content बनाना चाहते हैं…"],
+    ["Create","बनाएँ"],
+    ["AI Provider Connections","AI Provider कनेक्शन"],
+    ["Connect your free AI providers and manage model preferences securely.","अपने free AI providers connect करें और model preferences सुरक्षित रूप से manage करें।"],
+    ["Connect AI Providers","AI Providers जोड़ें"],
+    ["No test / no quota used","कोई test नहीं / quota इस्तेमाल नहीं हुआ"],
+    ["Connect Other AI Services","अन्य AI Services जोड़ें"],
+    ["Image · Video · Voice · Research","Image · Video · Voice · Research"],
+    ["Saved service credentials","Saved service credentials"],
+    ["Loading saved credentials…","Saved credentials लोड हो रही हैं…"],
+    ["Test AI Connections","AI कनेक्शन जाँचें"],
+    ["Save API Key Securely","API Key सुरक्षित सेव करें"],
+    ["No providers connected yet. Add your first provider above.","अभी कोई provider connect नहीं है। ऊपर पहला provider जोड़ें।"],
+    ["No additional service credentials saved yet.","अभी कोई अतिरिक्त service credential सेव नहीं है।"],
+    ["Awaiting approval","Approval का इंतज़ार"],
+    ["Auto-approved","Automatic approval"],
+    ["Approved","Approved"],
+
+    ["Choose a category and let AI prepare the research, script, sound direction and production plan.","एक category चुनें और AI से research, script, sound direction तथा production plan तैयार करवाएँ।"],
+    ["Select a category. AI will prepare research, ideas, scripts, captions, sound direction and an edit plan. Review the final video before approval.","Category चुनें। AI research, ideas, scripts, captions, sound direction और edit plan तैयार करेगा। Approval से पहले final video देखें।"],
+    ["Create a video","वीडियो बनाएँ"],
+    ["Choose a category. AI will select the most suitable format and prepare the content.","Category चुनें। AI सही format चुनकर content तैयार करेगा।"],
+    ["Start creating","बनाना शुरू करें"],
+    ["Choose a category. AI will prepare the research, idea, script, caption, sound and production plan.","Category चुनें। AI research, idea, script, caption, sound और production plan तैयार करेगा।"],
+    ["Create with AI","AI के साथ बनाएँ"],
+    ["Choose a topic area. AI will select the format, angle and original concept.","मुख्य विषय चुनें। AI format, angle और original concept तय करेगा।"],
+    ["Memes, family moments and everyday comedy","Memes, family और रोज़मर्रा की comedy"],
+    ["Relationships, original stories and episodes","रिश्ते, original stories और episodes"],
+    ["AI, apps, general knowledge and verified information","AI, apps, GK और verified जानकारी"],
+    ["Devotion & inspiration","भक्ति और प्रेरणा"],
+    ["Devotion, life and positive ideas","भक्ति, जीवन और सकारात्मक विचार"],
+    ["AI selects","AI खुद चुने"],
+    ["Research and select the best topic and format","Research करके सबसे अच्छा topic और format चुने"],
+    ["Select a category to start the AI workflow.","AI workflow शुरू करने के लिए category चुनें।"],
+    ["Create video from selected category","चुनी हुई category पर video बनाएँ"],
+    ["Your video library","आपकी video library"],
+    ["No ideas yet.","अभी कोई idea नहीं है।"],
+    ["AI-generated concepts will appear here.","AI के बनाए concepts यहाँ दिखाई देंगे।"],
+    ["Your script, caption, meme/audio timeline and editing plan will appear here.","आपकी script, caption, meme/audio timeline और editing plan यहाँ दिखाई देंगे।"],
+    ["In-video assets","वीडियो के अंदर के assets"],
+    ["AI finds relevant meme moments, sound effects and music cues for the video and places them on the production timeline.","AI वीडियो के लिए relevant meme moments, sound effects और music cues खोजकर production timeline में जोड़ेगा।"],
+    ["Audio research has not started yet.","Audio research अभी शुरू नहीं हुई।"],
+    ["No audio assets selected yet.","अभी कोई audio asset नहीं चुना गया।"],
+    ["Autopilot will research audio assets for this video.","Autopilot इस video के लिए audio assets खोजेगा।"],
+    ["Review the final video, caption and tags. Publishing requires your approval.","Final video, caption और tags देखें। Publish करने के लिए आपकी approval जरूरी है।"],
+    ["Open the draft you want to review, then select its MP4 here. This is a local preview; the file is not uploaded. Watch the full video before approval.","जिस draft को review करना है उसे खोलें और उसकी MP4 यहाँ चुनें। यह local preview है; file upload नहीं होती। Approval से पहले पूरा video देखें।"],
+    ["No final video preview is available yet.","अभी final video preview उपलब्ध नहीं है।"],
+    ["Approving here marks the draft as approved. Official account connections and publishing permissions are required to upload. No public post is sent automatically.","यहाँ approval देने से draft approved होगा। Upload के लिए official account connection और permissions जरूरी हैं। कोई public post अपने-आप नहीं भेजी जाएगी।"],
+    ["Connect and test the AI providers you want to use. Provider routing is handled automatically.","अपने AI providers connect और test करें। Provider routing अपने-आप होगी।"],
+    ["Choose the interface language and preferred content language in settings.","Settings में interface और content language चुनें।"],
+    ["Manage your workspace preferences and content defaults.","Workspace preferences और content defaults manage करें।"],
+    ["Default content language: Hindi. AI selects a topic and format based on the chosen category.","Default content language: Hindi. AI चुनी हुई category के अनुसार topic और format चुनेगा।"],
+    ["AI-generated content stays in your private workspace.","AI content आपके private workspace में रहेगा।"],
+    ["Your final approval","आपकी final approval"],
+    ["Publishing approval is available only after video review.","Video review के बाद ही publishing approval मिलेगा।"],
+    ["Autopilot आपके लिए Hindi script बनाएगा...","Autopilot will create your Hindi script..."],
+    ["AI video generator नीचे खुलता है। Free external generator को इस website से remotely start या उसकी generated file को अपने-आप save करना अभी संभव नहीं है।","The AI video generator opens below. Remote generation and automatic file saving are not available for this external free generator."],
+    ["यह edit decision sheet है। वास्तविक video file में meme/audio mix करने के लिए rendering engine integration अभी बाकी है।","This is an edit decision sheet. Meme/audio mixing in the rendered video still requires the rendering integration."],
+    ["AI caption और hashtags यहाँ आएँगे।","AI captions and hashtags will appear here."],
+    ["इस free generator को website से पूरी तरह auto-start करने के लिए Hugging Face token की secure connection चाहिए। अभी यह embed/manual mode में है; AI prompt पहले से तैयार करेगा।","A secure Hugging Face token is required to start this generator automatically. It currently runs in embedded/manual mode; AI prepares the prompt."],
+    ["Autopilot यहाँ video prompt अपने आप भरेगा...","Autopilot will prepare the video prompt here..."],
+    ["Generator में prompt डालकर Generate दबाएँ और MP4 डाउनलोड करें; फिर Review & Publish में preview के लिए चुनें।","Enter the prompt in the generator, select Generate and download the MP4. Then select it in Review & Publish for preview."],
+    ["पहले video category चुनें।","Select a video category first."],
+    ["चुना गया: ","Selected: "],
+    [" · अब AI खुद research करके पूरा video draft तैयार करेगा।"," · AI will now research and prepare the video draft."],
+    ["✦ AI वीडियो तैयार कर रहा है…","✦ Preparing your video…"],
+    ["चरण 1/6 · AI वेब पर ताज़ा और category-specific जानकारी खोज रहा है…","Stage 1/6 · Researching current, category-specific information…"],
+    ["चरण 2/6 · AI ideas और meme/audio research साथ-साथ कर रहा है…","Stage 2/6 · Generating ideas and researching meme/audio assets…"],
+    ["चरण 3/6 · सबसे मजबूत idea चुनकर Hindi script, caption और hashtags लिख रहा है…","Stage 3/6 · Selecting the strongest idea and writing the Hindi script, caption and hashtags…"],
+    ["चरण 4/6 · Script, meme और sound को जोड़कर storyboard तथा edit timeline बना रहा है…","Stage 4/6 · Building the storyboard and edit timeline from the script, memes and audio…"],
+    ["चरण 4/6 · Storyboard, scene prompts, meme insertion और audio mixing timeline बना रहा है…","Stage 4/6 · Creating the storyboard, scene prompts, meme placements and audio mix timeline…"],
+    ["चरण 5/6 · Quality, factual accuracy और copyright risk साथ-साथ जाँच रहा है…","Stage 5/6 · Reviewing quality, factual accuracy and copyright risk…"],
+    ["चरण 6/6 · Research, ideas और पूरा video draft आपके workspace में save कर रहा है…","Stage 6/6 · Saving the research, ideas and complete video draft to your workspace…"],
+    ["✓ तैयार · Research, पाँच ideas, Hindi script, caption, hashtags, meme/audio research, edit plan और safety checks save हो गए। अब Video Studio में final video render/preview करें।","✓ Ready · Research, five ideas, the Hindi script, caption, hashtags, meme/audio research, edit plan and safety checks have been saved. Render and preview the final video in Video Studio."],
+    ["AI ने पूरा Hindi video draft तैयार कर दिया।","AI has prepared the complete Hindi video draft."],
+    ["Research पूरी नहीं हुई।","Research did not complete."],
+    ["Video ideas नहीं बन पाए।","Video ideas could not be generated."],
+    ["Meme/audio research पूरी नहीं हुई।","Meme/audio research did not complete."],
+    ["AI ने पाँच valid ideas नहीं दिए; इस run को अधूरा रखा गया।","AI did not return five valid ideas. This run was left incomplete."],
+    ["Script और caption तैयार नहीं हुए।","The script and caption were not generated."],
+    ["Script खाली मिला।","The script was empty."],
+    ["Production/edit plan तैयार नहीं हुआ।","The production/edit plan was not generated."],
+    ["Quality review पूरी नहीं हुई।","The quality review did not complete."],
+    ["Copyright review पूरी नहीं हुई।","The copyright review did not complete."],
+    ["Sound result parse नहीं हुआ; original voice/SFX fallback इस्तेमाल करें।","The audio result could not be parsed. Use original voice/SFX as the fallback."],
+    ["कोई verified sound option नहीं मिला।","No verified sound option was found."],
+    ["Sound research तैयार है। Rights status हर asset के लिए verify करें।","Audio research is ready. Verify the rights status of every asset."],
+    ["रुक गया:","Stopped:"],
+    [" कुछ शुरुआती काम save हुआ है; library में जाँचें।"," Some initial work was saved. Check your library."],
+    ["पहले इसी draft का Open in Video Studio बटन दबाएँ।","Open this draft in Video Studio first."],
+    ["पहले इसी draft की final MP4 चुनें और पूरा video देखें।","Select this draft's final MP4 and watch the full video first."],
+    ["इस draft के लिए final MP4 चुनें।","Select the final MP4 for this draft."]
+  ];
+  const enToHi = new Map(pairs), hiToEn = new Map(pairs.map(([en,hi])=>[hi,en]));
+  let language = 'en';
+  function apply(root=document.body){
+    if(!root)return;
+    const map=language==='hi'?enToHi:hiToEn;
+    const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+    const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
+    for(const node of nodes){
+      const raw=node.nodeValue||'',trimmed=raw.trim();if(!trimmed)continue;
+      const translated=map.get(trimmed);if(translated!==undefined)node.nodeValue=raw.replace(trimmed,translated);
+    }
+    root.querySelectorAll?.('[placeholder],[title],[aria-label]').forEach(el=>{
+      for(const attr of ['placeholder','title','aria-label']){
+        const value=el.getAttribute(attr);if(!value)continue;
+        const translated=map.get(value.trim());if(translated!==undefined)el.setAttribute(attr,translated);
+      }
+    });
+  }
+  function setLanguage(next){
+    language=next==='hi'?'hi':'en';
+    document.documentElement.lang=language;
+    try{localStorage.setItem('cm-ui-language',language)}catch(_){}
+    apply(document.body);
+    const select=document.getElementById('uiLanguageSelect');if(select)select.value=language;
+  }
+  function init(){
+    const select=document.getElementById('uiLanguageSelect');
+    let saved='en';try{saved=localStorage.getItem('cm-ui-language')||'en'}catch(_){}
+    if(select)select.addEventListener('change',()=>setLanguage(select.value));
+    setLanguage(saved);
+    const observer=new MutationObserver(records=>records.forEach(record=>{
+      if(record.type==='characterData'){apply(record.target.parentElement);return;}
+      record.addedNodes?.forEach(node=>{if(node.nodeType===Node.ELEMENT_NODE)apply(node);else if(node.nodeType===Node.TEXT_NODE)apply(node.parentElement);});
+    }));
+    observer.observe(document.body,{childList:true,subtree:true,characterData:true});
+    observer.takeRecords();
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+  window.cmSetUiLanguage=setLanguage;
+})();

@@ -15,7 +15,9 @@
   ['pexels_api_key','Pexels API Key','password','Stock video'],
   ['pixabay_api_key','Pixabay API Key','password','Stock video'],
   ['cloudflare_account_id','Cloudflare Account ID','text','Optional image generation'],
-  ['cloudflare_api_token','Cloudflare Workers AI Token','password','Optional image generation']
+  ['cloudflare_api_token','Cloudflare Workers AI Token','password','Optional image generation'],
+  ['pollinations_api_key','Pollinations API Key','password','Optional image generation'],
+  ['huggingface_token','Hugging Face Access Token','password','AI video generation']
  ];
  const styles=[
  '#cmPipelineStudio{display:grid;gap:14px;margin:0 0 16px}',

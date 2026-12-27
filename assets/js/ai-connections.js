@@ -41,6 +41,11 @@
   #cmConnections .connProviderRow small{display:block;font-size:9px;color:#94a2bf;margin-top:4px;overflow-wrap:anywhere}
   #cmConnections .connDelete{border:1px solid #ff9c7844;border-radius:9px;background:#ff9c7810;color:#ffc2a8;padding:7px 9px;font-size:9px}
   #cmConnections .connEmpty{font-size:10px;color:#91a0be;padding:12px;border:1px dashed #ffffff20;border-radius:10px}
+  #cmConnections .connCapabilities{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:14px 0}
+  #cmConnections .connCapabilities>div{padding:12px;border:1px solid #ffffff14;border-radius:12px;background:#ffffff05}
+  #cmConnections .connCapabilities b{display:block;font-size:10px;margin-bottom:6px;color:#e8edff}
+  #cmConnections .connCapabilities small{display:block;color:#91a0be;font-size:9px;line-height:1.55;margin-top:4px}
+  @media(max-width:520px){#cmConnections .connCapabilities{grid-template-columns:1fr}}
   @media(max-width:520px){#cmConnections .connFormGrid{grid-template-columns:1fr}#cmConnections .connFormGrid .wide{grid-column:auto}}
   `;
   const $ = id => document.getElementById(id);
@@ -48,7 +53,18 @@
   let busy = false;
   let savingProvider = false;
   let providerConfigs = [];
-  const FREE_MODELS={gemini:['gemini-3.8-flash','gemini-3.6-flash','gemini-3.5-flash-lite','gemini-3.1-flash-lite'],groq:['openai/gpt-oss-120b','qwen/qwen3.8-27b','openai/gpt-oss-20b'],openrouter:['openrouter/free','nvidia/nemotron-3.5-super-vl:free','google/gemma-4-26b-a4b-it:free']};
+  const FREE_MODELS={gemini:['gemini-3.8-flash','gemini-3.6-flash','gemini-3.5-flash-lite','gemini-3.1-flash-lite'],groq:['openai/gpt-oss-120b','qwen/qwen3.8-27b','openai/gpt-oss-20b','llama-3.3-70b-versatile'],openrouter:['openrouter/free','deepseek/deepseek-r1:free','qwen/qwen-2.5-72b-instruct:free','meta-llama/llama-3.3-70b-instruct:free','nvidia/nemotron-3.5-super-vl:free','google/gemma-4-26b-a4b-it:free']};
+  const SERVICE_SECRETS=[
+    ['cloudflare_account_id','Cloudflare Account ID','text','Image generation'],
+    ['cloudflare_api_token','Cloudflare Workers AI Token','password','Image generation'],
+    ['pollinations_api_key','Pollinations API Key (optional)','password','Image generation'],
+    ['huggingface_token','Hugging Face Access Token','password','Video generation'],
+    ['azure_speech_key','Azure Speech Key','password','Voice generation'],
+    ['azure_speech_region','Azure Speech Region','text','Voice generation'],
+    ['tavily_api_key','Tavily Search API Key','password','Web research'],
+    ['serper_api_key','Serper API Key','password','Web research']
+  ];
+  let serviceSecrets=[];
   const escapeHtml = value => String(value??'').replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
 
   function currentUser(){ try { return typeof user !== 'undefined' ? user : window.user || null; } catch (_) { return window.user || null; } }
@@ -59,51 +75,59 @@
     const activeProvider=state.manager?.provider||'not tested';
     root.innerHTML=`
       <div id="cmConnections">
-        <div class="connHero"><div class="eyebrow">VIDEO MANAGER · PROVIDER ORCHESTRATION</div><h2>${ok?'AI Manager Queue is verified':'पहले सभी AI Providers जोड़ें'}</h2><p>${ok?'Manager ने configured provider से वास्तविक जवाब प्राप्त किया।':'अभी कोई test न चलाएँ। पहले सभी AI providers की keys जोड़ें और priority तय करें; फिर एक साथ Manager Queue test करेंगे।'}</p></div>
-        <div class="connCard">
-          <div class="connTop"><div class="connTitle"><div class="connIcon">✦</div><div><h3>Sequential AI Manager</h3><div class="connMeta">First provider → validate → one repair → next provider</div></div></div><span class="connStatus ${ok?'ok':'warn'}">${ok?'✓ Verified':'● Setup pending'}</span></div>
-          <p class="connNote">हर video task पहले priority list के पहले configured AI को जाएगा। जवाब की structure जाँची जाएगी; खराब/अधूरा हो तो उसी AI से एक सुधार होगा। फिर भी सही न हो तो अगला configured AI वही task संभालेगा। Manager provider, model और tried order दर्ज करेगा।</p>
-          <div class="connSteps">
-            <div class="connStep"><span class="connNum">1</span><div><b>यहीं API key जोड़ें</b><p>नीचे provider चुनकर API key डालें। Save दबाते ही key encrypted Supabase Vault में सुरक्षित होगी।</p></div></div>
-            <div class="connStep"><span class="connNum">2</span><div><b>एक या अधिक AI Providers जोड़ें</b><p>Gemini, Groq और OpenRouter के free API providers को इसी पेज से जोड़ सकते हैं।</p></div></div>
-            <div class="connStep"><span class="connNum">3</span><div><b>Priority चुनें</b><p>हर provider के लिए priority number दें। 1 सबसे पहले चलेगा; समान priority पर सुरक्षित सूची का क्रम लागू होगा।</p></div></div>
-          </div>
-          <div class="connActions">
-            
-            <button class="btn ghost" id="cmTestGemini" type="button" ${busy?'disabled':''}>${busy?'Testing…':'Test Manager Queue (बाद में)'}</button>
-          </div>
-          <div class="connNote">Last verified provider: ${ok?activeProvider:'—'}${state.manager?.model?' · '+state.manager.model:''}${state.manager?.testedAt?' · '+new Date(state.manager.testedAt).toLocaleString():''}</div>
-          <div id="cmGeminiResult" class="connResult" style="display:none"></div>
-        </div>
-        
+        <div class="connHero"><h2>AI Provider Connections</h2><p>Connect your free AI providers and manage model preferences securely.</p></div>
         <div class="connCard" id="cmProviderManagerCard">
-          <div class="connTop"><div><h3>अपने AI Providers यहीं जोड़ें</h3><div class="connMeta">Secure in-app setup · encrypted Supabase Vault storage</div></div><span class="connStatus ok">No test / no quota used</span></div>
-          <div class="connNote">API key सिर्फ Save करते समय सुरक्षित server endpoint को भेजी जाती है। Browser storage, creator profile और सामान्य database table में key नहीं रखी जाती। बाद में key दोबारा दिखाई नहीं जाएगी; बदलने के लिए नई key save करें।</div>
+          <div class="connTop"><div><h3>Connect AI Providers</h3><div class="connMeta">Secure in-app setup · encrypted Supabase Vault storage</div></div><span class="connStatus ok">No test / no quota used</span></div>
+          <div class="connNote">API keys are encrypted in Supabase Vault. They are never stored in browser storage or exposed in the client. Saved keys are masked and cannot be viewed again.</div>
           <div class="connFormGrid">
             <label>AI Provider<select id="cmProviderSelect" class="connInput">
               <option value="gemini">Google Gemini · Free tier</option><option value="groq">Groq · Free plan</option><option value="openrouter">OpenRouter · Free models</option>
             </select></label>
             <label>Priority (1 = first)<input id="cmProviderPriority" class="connInput" type="number" min="1" max="99" value="${Math.max(1,providerConfigs.length+1)}"></label>
             <label class="wide">API Key<input id="cmProviderKey" class="connInput" type="password" autocomplete="new-password" placeholder="Paste provider API key here"></label>
-            <label class="wide">Model IDs <span class="connOptional">(एक लाइन में एक मॉडल; ऊपर से नीचे fallback order)</span><textarea id="cmProviderModel" class="connInput" rows="5" autocomplete="off" placeholder="पहले मॉडल से शुरुआत होगी; failure/limit पर अगला मॉडल चलेगा।"></textarea><small class="connOptional">नीचे दिए गए मॉडल IDs में से चुनकर एक-एक लाइन में डालें।</small></label>
+            <label class="wide">Model IDs <span class="connOptional">(one model ID per line; listed order is fallback order)</span><textarea id="cmProviderModel" class="connInput" rows="5" autocomplete="off" placeholder="The first model runs first; the next model is tried if it fails or is unavailable."></textarea><small class="connOptional">Suggested model IDs are prefilled. Keep the order you want to use.</small></label>
           </div>
-          <div class="connActions"><button class="btn primary" id="cmSaveProvider" type="button" ${savingProvider?'disabled':''}>${savingProvider?'Saving securely…':'Save API Key Securely'}</button></div>
+          <div class="connActions"><button class="btn primary" id="cmSaveProvider" type="button" ${savingProvider?'disabled':''}>${savingProvider?'Saving securely…':'Save API Key Securely'}</button><button class="btn secondary" id="cmTestGemini" type="button" ${busy?'disabled':''}>Test AI Connections</button></div>
           <div id="cmProviderSaveResult" class="connResult" style="display:none"></div>
-          <div class="connNote"><b>Saved providers</b> — keys are masked. Use priority numbers to choose the order.</div>
+          <div class="connNote"><b>Connected providers</b> · Set priority 1 for the primary provider, then add backup providers.</div>
           <div id="cmProviderList" class="connProviderList">${renderProviderList()}</div>
         </div>
-<div class="connCard"><div class="connTop"><div><h3>Provider support</h3><div class="connMeta">Managed securely inside this app</div></div><span class="connStatus ok">3 free providers</span></div><p class="connNote">फिलहाल free API access वाले Gemini, Groq और OpenRouter उपलब्ध हैं। OpenAI, DeepSeek और Mistral API शामिल नहीं हैं क्योंकि इनके API इस्तेमाल के लिए भुगतान/बिलिंग चाहिए। हर saved provider encrypted Supabase Vault से runtime पर पढ़ा जाएगा। API keys की plaintext copy app database या browser storage में नहीं रखी जाती।</p></div>
-        <div class="connCard"><div class="connTop"><div><h3>Web Research</h3><div class="connMeta">Separate from AI providers</div></div><span class="connStatus ok">Keyless search fallback in code</span></div><p class="connNote">Tavily keyless mode और Google News RSS source leads के रूप में इस्तेमाल होते हैं। ये AI agents नहीं हैं और social-platform trend rankings का प्रमाण नहीं हैं। जरूरत पड़ने पर TAVILY_API_KEY अलग server-side secret के रूप में जोड़ी जा सकती है। Web research हर task पर जरूरत के अनुसार होगी; permanent knowledge archive नहीं बनाया जाएगा।</p></div>
+
+        <div class="connCard" id="cmServiceConnections">
+          <div class="connTop"><div><h3>Connect Other AI Services</h3><div class="connMeta">Image · Video · Voice · Research</div></div><span class="connStatus">Secure credentials</span></div>
+          <p class="connNote">Add credentials for optional generation and research services. Keys are stored in Supabase Vault and are never exposed in browser storage. Saving a key does not run a generation request.</p>
+          <div class="connCapabilities">
+            <div><b>Image generation</b><small>Cloudflare FLUX.1-schnell · Active worker option</small><small>Pollinations · Credential slot added; automatic adapter pending</small></div>
+            <div><b>Video generation</b><small>Hugging Face LTX Video Fast · Current embed/manual workflow</small><small>Automatic API generation adapter pending</small></div>
+            <div><b>Voice generation</b><small>Puter TTS · OpenAI, ElevenLabs and AWS Polly options in Voiceover Studio</small><small>Azure Speech · Worker fallback · Edge TTS / gTTS need no key</small><small>Kokoro WASM · Integration pending</small></div>
+            <div><b>Web research</b><small>Tavily and Serper · Optional API credentials</small><small>Keyless research fallback remains available</small></div>
+          </div>
+          <div class="connFormGrid">
+            ${SERVICE_SECRETS.map(item=>'<label>'+escapeHtml(item[1])+'<input class="connInput" id="cmSecret-'+item[0]+'" type="'+item[2]+'" autocomplete="off" placeholder="'+(item[2]==='password'?'Paste key here':'Enter value')+'"><small class="connOptional">'+escapeHtml(item[3])+'</small><button class="btn secondary" type="button" data-save-service="'+item[0]+'">Save securely</button></label>').join('')}
+          </div>
+          <div class="connNote">Cloudflare FLUX is used by the current image worker only when the free-allocation confirmation is enabled. Pollinations and Hugging Face keys can be stored securely, but their automatic generation adapters are still pending. Voiceover Studio supports Puter sign-in; Edge TTS and gTTS do not require an API key.</div>
+          <div id="cmServiceResult" class="connResult" style="display:none"></div>
+          <div class="connNote"><b>Saved service credentials</b></div><div id="cmServiceList" class="connProviderList">${renderServiceList()}</div>
+        </div>
       </div>`;
     const saveButton=$('cmSaveProvider'); if(saveButton)saveButton.onclick=saveProvider;
+    const testButton=$('cmTestGemini'); if(testButton)testButton.onclick=testGemini;
+    document.querySelectorAll('[data-save-service]').forEach(button=>button.onclick=()=>saveServiceSecret(button.dataset.saveService,button));
+    document.querySelectorAll('[data-remove-service]').forEach(button=>button.onclick=()=>removeServiceSecret(button.dataset.removeService));
     const providerSelect=$('cmProviderSelect'); if(providerSelect)providerSelect.onchange=updateProviderFields;
     updateProviderFields();
     document.querySelectorAll('[data-delete-provider]').forEach(button=>button.onclick=()=>deleteProvider(button.dataset.deleteProvider));
-    $('cmTestGemini').onclick=testGemini;
   }
 
+  function renderServiceList(){
+    if(!serviceSecrets.length)return '<div class="connEmpty">No additional service credentials saved yet.</div>';
+    return serviceSecrets.map(item=>{
+      const label=SERVICE_SECRETS.find(x=>x[0]===item.secret_name)?.[1]||item.secret_name;
+      return '<div class="connProviderRow"><div><b>'+escapeHtml(label)+'</b><small>'+escapeHtml(item.masked_key||'Saved securely')+'</small></div><button type="button" class="connDelete" data-remove-service="'+escapeHtml(item.secret_name)+'">Remove</button></div>';
+    }).join('');
+  }
   function renderProviderList(){
-    if(!providerConfigs.length)return '<div class="connEmpty">अभी कोई API key सेव नहीं है। ऊपर से पहला provider जोड़ें।</div>';
+    if(!providerConfigs.length)return '<div class="connEmpty">No providers connected yet. Add your first provider above.</div>';
     return providerConfigs.map(item=>{let models=[];try{models=JSON.parse(item.model||'[]');}catch(_){models=[item.model].filter(Boolean);}if(!Array.isArray(models))models=[String(models)];return '<div class="connProviderRow"><div><b>'+escapeHtml(item.provider_id.toUpperCase())+' · Priority '+escapeHtml(item.priority)+'</b><small>'+escapeHtml(models.join(' → ')||'Default model')+' · '+escapeHtml(item.masked_key||'••••')+' · Encrypted in Vault</small></div><button type="button" class="connDelete" data-delete-provider="'+escapeHtml(item.provider_id)+'">Remove</button></div>';}).join('');
   }
   function updateProviderFields(){
@@ -111,8 +135,37 @@
     const model=$('cmProviderModel');
     if(model){model.value=FREE_MODELS[provider].join('\n');model.placeholder='One model ID per line; first = highest priority';}
   }
+  async function serviceRequest(body){
+    const client=currentDb(),u=currentUser();if(!client||!u)throw new Error('Sign in to your workspace first.');
+    const {data,error}=await client.functions.invoke('manage-video-pipeline-secrets',{body});
+    if(error)throw error;if(data?.error)throw new Error(data.error);return data;
+  }
+  async function refreshServiceSecrets(){
+    const data=await serviceRequest({action:'list'});serviceSecrets=Array.isArray(data.keys)?data.keys:[];
+    const box=$('cmServiceList');if(!box)return;
+    if(!serviceSecrets.length){box.innerHTML='<div class="connEmpty">No additional service credentials saved yet.</div>';return;}
+    box.innerHTML=serviceSecrets.map(item=>{
+      const label=SERVICE_SECRETS.find(x=>x[0]===item.secret_name)?.[1]||item.secret_name;
+      return '<div class="connProviderRow"><div><b>'+escapeHtml(label)+'</b><small>'+escapeHtml(item.masked_key||'Saved securely')+'</small></div><button type="button" class="connDelete" data-remove-service="'+escapeHtml(item.secret_name)+'">Remove</button></div>';
+    }).join('');
+    box.querySelectorAll('[data-remove-service]').forEach(button=>button.onclick=()=>removeServiceSecret(button.dataset.removeService));
+  }
+  async function saveServiceSecret(name,button){
+    const input=$('cmSecret-'+name),value=input?.value?.trim()||'',result=$('cmServiceResult');
+    if(!value){result.style.display='block';result.className='connResult bad';result.textContent='Enter a value first.';return;}
+    button.disabled=true;button.textContent='Saving…';
+    try{await serviceRequest({action:'save',secret_name:name,secret_value:value});input.value='';result.style.display='block';result.className='connResult ok';result.textContent='Saved '+name+' securely. No provider generation was triggered.';await refreshServiceSecrets();}
+    catch(error){result.style.display='block';result.className='connResult bad';result.textContent='Save failed: '+String(error?.message||error);}
+    finally{button.disabled=false;button.textContent='Save securely';}
+  }
+  async function removeServiceSecret(name){
+    if(!window.confirm('Remove '+name+' from secure storage?'))return;
+    const result=$('cmServiceResult');
+    try{await serviceRequest({action:'delete',secret_name:name});result.style.display='block';result.className='connResult ok';result.textContent='Removed '+name+' from secure storage.';await refreshServiceSecrets();}
+    catch(error){result.style.display='block';result.className='connResult bad';result.textContent='Remove failed: '+String(error?.message||error);}
+  }
   async function providerRequest(body){
-    const client=currentDb(),u=currentUser();if(!client||!u)throw new Error('पहले Content Manager में sign in करें।');
+    const client=currentDb(),u=currentUser();if(!client||!u)throw new Error('Sign in to your workspace first.');
     const {data,error}=await client.functions.invoke('manage-video-ai-keys',{body});
     if(error)throw error;
     if(data?.error)throw new Error(data.error);
@@ -129,16 +182,16 @@
     const modelLines=($('cmProviderModel')?.value||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
     const model=JSON.stringify([...new Set(modelLines)]);
     const priority=Number($('cmProviderPriority')?.value||providerConfigs.length+1);
-    if(!key){const r=$('cmProviderSaveResult');r.style.display='block';r.className='connResult bad';r.textContent='पहले API key डालें।';return;}
-    if(!modelLines.length){const r=$('cmProviderSaveResult');r.style.display='block';r.className='connResult bad';r.textContent='कम-से-कम एक Model ID डालें।';return;}
-    if(!Number.isInteger(priority)||priority<1||priority>99){const r=$('cmProviderSaveResult');r.style.display='block';r.className='connResult bad';r.textContent='Priority 1 से 99 के बीच रखें।';return;}
+    if(!key){const r=$('cmProviderSaveResult');r.style.display='block';r.className='connResult bad';r.textContent='Enter an API key first.';return;}
+    if(!modelLines.length){const r=$('cmProviderSaveResult');r.style.display='block';r.className='connResult bad';r.textContent='Enter at least one model ID.';return;}
+    if(!Number.isInteger(priority)||priority<1||priority>99){const r=$('cmProviderSaveResult');r.style.display='block';r.className='connResult bad';r.textContent='Priority must be an integer between 1 and 99.';return;}
     savingProvider=true;render();
-    const status=$('cmProviderSaveResult');status.style.display='block';status.textContent='API key encrypted Vault में सुरक्षित की जा रही है…';
+    const status=$('cmProviderSaveResult');status.style.display='block';status.textContent='Encrypting and securely storing the API key…';
     try{
       const saved=await providerRequest({action:'save',provider_id:provider,api_key:key,model,priority});
       $('cmProviderKey').value='';
       await refreshProviderConfigs();render();
-      const message=$('cmProviderSaveResult');message.style.display='block';message.className='connResult ok';message.textContent='✓ '+String(saved?.provider_id||provider).toUpperCase()+' API key सुरक्षित सेव हो गई। कोई AI request या quota test नहीं चला।';
+      const message=$('cmProviderSaveResult');message.style.display='block';message.className='connResult ok';message.textContent='✓ '+String(saved?.provider_id||provider).toUpperCase()+' API key saved securely. No generation request or quota test was used.';
     }catch(error){
       const message=$('cmProviderSaveResult');message.style.display='block';message.className='connResult bad';message.textContent='Save नहीं हो पाया: '+String(error?.message||error);
     }finally{savingProvider=false;const button=$('cmSaveProvider');if(button){button.disabled=false;button.textContent='Save API Key Securely';}}
@@ -158,6 +211,7 @@
       if(saved&&typeof saved==='object')state={...state,...saved};
     }catch(e){console.warn('Could not load API connection checklist:',e);}
     try{await refreshProviderConfigs();}catch(e){console.warn("Could not load saved AI provider list:",e);}
+    try{await refreshServiceSecrets();}catch(e){console.warn('Could not load saved service credentials:',e);}
     render();
   }
   async function persist(){
@@ -174,7 +228,7 @@
     const out=$('cmGeminiResult');
     if(!client||!u){out.style.display='block';out.className='connResult bad';out.textContent='पहले Content Manager में sign in करें।';return;}
     busy=true;render();
-    const result=$('cmGeminiResult');result.style.display='block';result.className='connResult';result.textContent='AI Manager का authenticated queue test चल रहा है…';
+    const result=$('cmGeminiResult');result.style.display='block';result.className='connResult';result.textContent='Testing the configured provider chain…';
     try{
       const {data,error}=await client.functions.invoke('creator-brain',{body:{
         message:'Connection health check. Reply briefly in Hindi and return an empty plan. Do not execute any creator action.',
@@ -186,16 +240,16 @@
       state.manager={status:'connected',provider:data.provider,model:data.model||'AI model',providers_tried:Array.isArray(data.providers_tried)?data.providers_tried:[],testedAt:new Date().toISOString()};
       await persist();
       render();
-      const successResult=$('cmGeminiResult');successResult.style.display='block';successResult.className='connResult ok';successResult.textContent='✓ AI Manager live test successful. Provider: '+state.manager.provider+' · Model: '+state.manager.model+' · Tried: '+(state.manager.providers_tried||[]).join(' → ')+'. Authenticated provider response received.';
+      const successResult=$('cmGeminiResult');successResult.style.display='block';successResult.className='connResult ok';successResult.textContent='✓ Connection test successful. Provider: '+state.manager.provider+' · Model: '+state.manager.model+' · Tried: '+(state.manager.providers_tried||[]).join(' → ')+'. Authenticated provider response received.';
     }catch(e){
       const message=String(e?.message||e);
       state.manager={status:'not_tested',provider:null,model:null,testedAt:new Date().toISOString(),lastError:message.slice(0,500)};
       try{await persist();}catch(saveError){console.warn('Could not persist test status:',saveError);}
       result.className='connResult bad';
       result.textContent=message.includes('missing_keys')||message.toLowerCase().includes('no ai provider')||message.toLowerCase().includes('could not reach a configured')
-        ?'कोई saved AI provider उपलब्ध नहीं मिला। पहले इसी पेज पर API key सेव करें; फिर बाद में Manager Queue test करें।\n\nतकनीकी विवरण: '+message
-        :'Test सफल नहीं हुआ। Gemini अभी connected नहीं माना जाएगा।\n\nतकनीकी विवरण: '+message;
-    }finally{busy=false;const button=$('cmTestGemini');if(button){button.disabled=false;button.textContent='Test Manager Queue';}}
+        ?'No saved AI provider is available. Add a provider API key and run the test again.\n\nDetails: '+message
+        :'Connection test failed. The provider is not marked as verified.\n\nतकनीकी विवरण: '+message;
+    }finally{busy=false;const button=$('cmTestGemini');if(button){button.disabled=false;button.textContent='Test AI Connections';}}
   }
   function mount(){
     const root=$(rootId);if(!root)return;

@@ -1,0 +1,51 @@
+name: Validate AI Studio UI and provider runtime
+
+on:
+  push:
+    branches: [professional-ai-studio-ui]
+    paths:
+      - "index.html"
+      - "assets/js/**"
+      - "supabase/functions/creator-ai/**"
+      - "supabase/functions/creator-brain/**"
+      - "supabase/functions/manage-video-ai-keys/**"
+      - "supabase/functions/manage-video-pipeline-secrets/**"
+      - "supabase/functions/_shared/**"
+      - ".github/workflows/validate-ai-studio.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "index.html"
+      - "assets/js/**"
+      - "supabase/functions/creator-ai/**"
+      - "supabase/functions/creator-brain/**"
+      - "supabase/functions/manage-video-ai-keys/**"
+      - "supabase/functions/manage-video-pipeline-secrets/**"
+      - "supabase/functions/_shared/**"
+      - ".github/workflows/validate-ai-studio.yml"
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check browser JavaScript syntax
+        run: |
+          node --check assets/js/ui-language.js
+          node --check assets/js/core-intelligence.js
+          node --check assets/js/ai-connections.js
+          node --check assets/js/pipeline-studio.js
+          node --check assets/js/voiceover-studio.js
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check provider runtime and Edge Functions
+        run: |
+          deno check --no-lock supabase/functions/_shared/video-ai-manager.ts
+          deno check --no-lock supabase/functions/creator-brain/index.ts
+          deno check --no-lock supabase/functions/creator-ai/index.ts
+          deno check --no-lock supabase/functions/manage-video-ai-keys/index.ts
+          deno check --no-lock supabase/functions/manage-video-pipeline-secrets/index.ts

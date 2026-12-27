@@ -13,9 +13,17 @@
   #cmBrain .brainSub{font-size:9px;color:#93a2c0;margin-top:4px}
   #cmBrain .brainState{font-size:9px;color:#58d6a3;white-space:nowrap}
   #cmBrain .brainBody{padding:14px 16px}
-  #cmBrain .brainWelcome{font-size:11px;line-height:1.7;color:#c4cde3;margin:0 0 12px}
-  #cmBrain .brainQuick{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 12px}
-  #cmBrain .brainQuick button{border:1px solid #ffffff1c;background:#ffffff09;color:#dce5fb;border-radius:20px;padding:7px 10px;font-size:9px}
+  #cmBrain .workflowControls{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 13px}
+  #cmBrain .workflowStages{display:grid;gap:9px;margin:0 0 14px}
+  #cmBrain .workflowStage{border:1px solid #ffffff16;border-radius:13px;background:#ffffff06;padding:12px}
+  #cmBrain .workflowStageHead{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  #cmBrain .workflowStage b{font-size:10px}
+  #cmBrain .workflowStage small{display:block;color:#93a2c0;font-size:9px;margin-top:4px;line-height:1.5}
+  #cmBrain .workflowStageDetails{display:none;margin-top:10px;padding-top:10px;border-top:1px solid #ffffff14;white-space:pre-wrap;overflow-wrap:anywhere;color:#cbd5eb;font-size:9px;line-height:1.6;max-height:260px;overflow:auto}
+  #cmBrain .workflowStage.open .workflowStageDetails{display:block}
+  #cmBrain .workflowActions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+  #cmBrain .workflowButton{border:1px solid #ffffff20;border-radius:9px;background:#18233b;color:#e8edff;padding:7px 10px;font-size:9px;font-weight:700}
+  #cmBrain .workflowButton.primary{background:linear-gradient(110deg,#58e5dc,#9b7cff);color:#07101b;border:0}
   #cmBrain .brainLog{display:grid;gap:9px;max-height:300px;overflow:auto;margin:0 0 12px}
   #cmBrain .brainMsg{max-width:94%;padding:10px 12px;border-radius:13px;font-size:10px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
   #cmBrain .brainMsg.user{justify-self:end;background:#6d62c633;border:1px solid #9b7cff55;color:#f1efff}
@@ -25,7 +33,6 @@
   #cmBrain textarea{flex:1;min-height:44px;max-height:110px;resize:vertical;background:#080f20;border:1px solid #ffffff20;border-radius:12px;color:#fff;padding:11px;font:11px 'DM Sans',sans-serif;outline:none}
   #cmBrain textarea:focus{border-color:#58e5dc88}
   #cmBrain .brainSend{min-width:82px}
-  #cmBrain .brainFoot{font-size:8px;color:#8190ae;margin-top:9px;line-height:1.5}
   #cmBrain .brainProgress{height:4px;background:#ffffff12;border-radius:8px;overflow:hidden;margin:10px 0 0;display:none}
   #cmBrain .brainProgress i{display:block;height:100%;width:30%;background:linear-gradient(90deg,#58e5dc,#9b7cff,#ff79b7);animation:cmBrainPulse 1.2s ease-in-out infinite alternate}
   @keyframes cmBrainPulse{from{transform:translateX(-15%)}to{transform:translateX(230%)}}
@@ -34,7 +41,7 @@
   const el = (id) => document.getElementById(id);
   const safe = (value) => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   const nowLabel = () => new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
-  let busy = false, planning = false;
+  let busy = false, planning = false, autoMode = false, approvalQueue = [], activeApproval = null;
   let memory = {turns:[], creatorPreferences:{}, lastPlan:null, learnedNotes:[]};
 
   function mount(){
@@ -46,26 +53,22 @@
     const section=document.createElement('section');section.id='cmBrain';section.setAttribute('aria-label','Content Manager Core Intelligence');
     section.innerHTML=`
       <div class="brainHead">
-        <div class="brainIdentity"><div class="brainOrb">✦</div><div><h3>Content Manager Intelligence</h3><div class="brainSub">VIDEO-ONLY MANAGER · SEQUENTIAL AI ROUTING · QUALITY CONTROL</div></div></div>
+        <div class="brainIdentity"><div class="brainOrb">✦</div><div><h3>Production Workflow</h3><div class="brainSub">AI-POWERED CONTENT PIPELINE</div></div></div>
         <span class="brainState" id="cmBrainState">● Ready</span>
       </div>
       <div class="brainBody">
-        <p class="brainWelcome">मैं केवल वीडियो प्रोडक्शन संभालता हूँ। आपका निर्देश समझकर AI एजेंट्स को प्राथमिकता के क्रम में काम दूँगा, हर जवाब की जाँच करूँगा, जरूरत पर एक बार सुधार करवाऊँगा और जवाब सही न हो तो अगले AI को दूँगा। मेरा फोकस वीडियो की originality, quality, copyright और monetization-readiness पर रहेगा।</p>
-        <div class="brainQuick">
-          <button type="button" data-brain-prompt="आज मेरे चैनल के लिए एक नया वीडियो आइडिया खोजो।">आज का आइडिया खोजो</button>
-          <button type="button" data-brain-prompt="मेरे चैनल के लिए एक मजबूत वायरल-पोटेंशियल वीडियो बीज से फल तक तैयार करो। रिसर्च से क्वालिटी चेक तक पूरा काम करो।">पूरा वीडियो बनाओ</button>
-          <button type="button" data-brain-prompt="हरियाणवी फैमिली कॉमेडी पर 5 मिनट का वीडियो तैयार करो।">5 मिनट का वीडियो</button>
-          <button type="button" data-brain-prompt="मेरे पिछले काम और मेरी पसंद का सार बताओ।">मेरी पसंद याद है?</button>
-        </div>
+        <div class="workflowControls"><span class="brainSub" id="cmWorkflowMode">Manual review</span><button class="workflowButton" id="cmWorkflowAuto" type="button">Automatic: OFF</button></div>
+        <div class="workflowStages" id="cmWorkflowStages"><div class="connEmpty">Your workflow stages will appear here when a task starts.</div></div>
         <div class="brainLog" id="cmBrainLog" aria-live="polite"></div>
-        <div class="brainComposer"><textarea id="cmBrainInput" rows="2" placeholder="जैसे: मेरे चैनल के लिए आज एक मजेदार हरियाणवी वीडियो बनाओ…"></textarea><button class="btn brainSend" id="cmBrainSend" type="button">Send ✦</button></div>
+        <div class="brainComposer"><textarea id="cmBrainInput" rows="2" placeholder="Describe the content you want to create…"></textarea><button class="btn brainSend" id="cmBrainSend" type="button">Create</button></div>
         <div class="brainProgress" id="cmBrainProgress"><i></i></div>
-        <div class="brainFoot">Video Manager केवल वीडियो के काम पर केंद्रित है: Scout रिसर्च, Storysmith कहानी/स्क्रिप्ट, Studio प्रोडक्शन और Guardian quality/policy जाँच करेगा। Manager configured AI providers को क्रम से आजमाएगा; खराब या अधूरे जवाब पर एक bounded self-correction के बाद अगले provider को काम देगा। Web research जरूरत पर होगी; स्थायी knowledge archive नहीं बनाया जाएगा।</div>
       </div>`;
     hero.insertAdjacentElement('afterend',section);
     el('cmBrainSend').addEventListener('click',submit);
     el('cmBrainInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();submit();}});
-    section.querySelectorAll('[data-brain-prompt]').forEach(b=>b.addEventListener('click',()=>{el('cmBrainInput').value=b.dataset.brainPrompt;submit();}));
+    el('cmWorkflowAuto').addEventListener('click',toggleAutoMode);
+    renderWorkflow();
+    installStageObserver();
     loadMemory();
   }
 
@@ -87,8 +90,8 @@
       if(error)throw error;
       const saved=data?.preferences?.core_intelligence;
       if(saved&&typeof saved==='object')memory={...memory,...saved,turns:Array.isArray(saved.turns)?saved.turns.slice(-30):[]};
-      renderLog();
-      if(!memory.turns.length)addTurn('assistant','मैं तैयार हूँ। आप जो काम बताएँगे, पहले उसका उद्देश्य समझकर फिर सही workflow चुनूँगा।');
+      autoMode=Boolean(memory.autoMode);
+      renderLog();renderWorkflow();
     }catch(error){console.warn('Core Intelligence memory could not be loaded:',error.message||error);}
   }
   let persistTimer=null;
@@ -104,6 +107,53 @@
         if(saved.error)throw saved.error;
       }catch(error){console.warn('Core Intelligence memory save failed:',error.message||error);}
     },500);
+  }
+  function renderWorkflow(){
+    const box=el('cmWorkflowStages');if(!box)return;
+    const runs=Array.isArray(memory.stageRuns)?memory.stageRuns.slice(-8):[];
+    box.innerHTML=runs.length?runs.map((run,index)=>'<div class="workflowStage" data-stage-index="'+index+'"><div class="workflowStageHead"><div><b>'+safe(run.label||run.action)+'</b><small>'+safe(run.status||'Completed')+' · '+safe(run.provider||'Provider unavailable')+' · '+safe(run.model||'Model not reported')+'</small></div><button class="workflowButton" type="button" data-stage-view="'+index+'">AI</button></div><div class="workflowStageDetails">'+safe(run.task||'')+'\n\nProvider attempts: '+safe((run.providers_tried||[]).join(' → ')||run.provider||'Not reported')+'\n\n'+safe(run.output||'No output returned.')+'</div>'+(run.waiting?'<div class="workflowActions"><button class="workflowButton primary" type="button" data-stage-approve="'+index+'">Approve & Continue</button></div>':'')+'</div>').join(''):'<div class="connEmpty">Your workflow stages will appear here when a task starts.</div>';
+    const auto=el('cmWorkflowAuto');if(auto)auto.textContent='Automatic: '+(autoMode?'ON':'OFF');
+    const mode=el('cmWorkflowMode');if(mode)mode.textContent=autoMode?'Automatic execution':'Manual stage approval';
+    box.querySelectorAll('[data-stage-view]').forEach(button=>button.onclick=()=>button.closest('.workflowStage')?.classList.toggle('open'));
+    box.querySelectorAll('[data-stage-approve]').forEach(button=>button.onclick=approveCurrentStage);
+  }
+  function activateNextApproval(){
+    if(activeApproval||!approvalQueue.length)return;
+    activeApproval=approvalQueue.shift();
+    activeApproval.run.waiting=true;
+    activeApproval.run.status='Awaiting approval';
+    renderWorkflow();
+  }
+  async function recordStage(action,topic,result){
+    if(!Array.isArray(memory.stageRuns))memory.stageRuns=[];
+    const run={action,label:labelAction(action),task:String(topic||'').slice(0,2200),provider:String(result.provider||'configured AI'),model:String(result.model||'not reported'),providers_tried:Array.isArray(result.providers_tried)?result.providers_tried:[],output:typeof result.output==='string'?result.output:JSON.stringify(result.output||result),status:autoMode?'Completed':'Queued for approval',waiting:false};
+    memory.stageRuns.push(run);memory.stageRuns=memory.stageRuns.slice(-8);persistMemory();renderWorkflow();
+    if(autoMode)return;
+    await new Promise(resolve=>{approvalQueue.push({run,resolve});activateNextApproval();});
+    run.waiting=false;run.status=autoMode?'Auto-approved':'Approved';persistMemory();renderWorkflow();
+  }
+  function installStageObserver(){
+    const original=window.runCreatorAI;
+    if(typeof original!=='function'||original.__cmObserved)return;
+    const wrapped=async function(action,topic,excludeProviders=[]){
+      const result=await original(action,topic,excludeProviders);
+      if(result)await recordStage(action,topic,result);
+      return result;
+    };
+    wrapped.__cmObserved=true;window.runCreatorAI=wrapped;
+  }
+  function toggleAutoMode(){
+    autoMode=!autoMode;memory.autoMode=autoMode;
+    if(autoMode){
+      if(activeApproval){const current=activeApproval;activeApproval=null;current.run.waiting=false;current.run.status='Auto-approved';current.resolve();}
+      while(approvalQueue.length){const item=approvalQueue.shift();item.run.waiting=false;item.run.status='Auto-approved';item.resolve();}
+    }else activateNextApproval();
+    persistMemory();renderWorkflow();
+  }
+  function approveCurrentStage(){
+    if(!activeApproval)return;
+    const current=activeApproval;activeApproval=null;current.run.waiting=false;current.run.status='Approved';current.resolve();
+    persistMemory();renderWorkflow();activateNextApproval();
   }
   function classify(text){
     const s=text.toLowerCase();
@@ -193,6 +243,7 @@
         else if(intent.quality)actions.push('quality_check');
       }
       const outputs=[];
+      memory.stageRuns=[];renderWorkflow();
       let needsAttention=false, finalQualityVerdict=null;
       const parseGuardianReport=value=>{try{const fence=String.fromCharCode(96).repeat(3);const cleaned=String(value||"").trim().replace(new RegExp("^"+fence+"(?:json)?\\s*","i"),"").replace(new RegExp("\\s*"+fence+"$"),"");return JSON.parse(cleaned)}catch(_){return null}};
       for(let i=0;i<actions.length;i++){
@@ -279,10 +330,10 @@
       memory.lastPlan={...plan,status:'needs_attention',error:String(error.message||error)};
       addTurn('assistant','यहाँ काम रुक गया: '+String(error.message||error)+'। मैंने इसे अधूरा चिह्नित किया है; बिना सफल परिणाम के आगे का चरण नहीं चलाऊँगा।');
     }finally{
-      busy=false;el('cmBrainSend').disabled=false;el('cmBrainState').textContent='● Ready';el('cmBrainProgress').style.display='none';persistMemory();
+      busy=false;el('cmBrainSend').disabled=false;el('cmBrainState').textContent='● Ready';el('cmBrainProgress').style.display='none';renderWorkflow();persistMemory();
     }
   }
-  function labelAction(action){return ({trend_research:'Scout रिसर्च',ideas:'Storysmith आइडिया',script:'स्क्रिप्ट',production_pack:'Studio production pack',quality_check:'Guardian जाँच',revise_content:'स्वतः सुधार'})[action]||action;}
+  function labelAction(action){return ({trend_research:'Trend & Source Research',ideas:'Idea Generation',meme_audio_research:'Meme & Audio Research',script:'Script Development',production_pack:'Production Planning',quality_check:'Quality & Rights Review',copyright_review:'Copyright Review',revise_content:'Content Revision'})[action]||action;}
 
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
   if(typeof db!=='undefined'&&db?.auth){
