@@ -193,13 +193,13 @@
       await refreshProviderConfigs();render();
       const message=$('cmProviderSaveResult');message.style.display='block';message.className='connResult ok';message.textContent='✓ '+String(saved?.provider_id||provider).toUpperCase()+' API key saved securely. No generation request or quota test was used.';
     }catch(error){
-      const message=$('cmProviderSaveResult');message.style.display='block';message.className='connResult bad';message.textContent='Save नहीं हो पाया: '+String(error?.message||error);
+      const message=$('cmProviderSaveResult');message.style.display='block';message.className='connResult bad';message.textContent='Save failed: '+String(error?.message||error);
     }finally{savingProvider=false;const button=$('cmSaveProvider');if(button){button.disabled=false;button.textContent='Save API Key Securely';}}
   }
   async function deleteProvider(provider){
-    if(!window.confirm(provider.toUpperCase()+' की saved API key हटानी है?'))return;
+    if(!window.confirm(provider.toUpperCase()+' saved API key? Remove it?'))return;
     try{await providerRequest({action:'delete',provider_id:provider});await refreshProviderConfigs();render();}
-    catch(error){const result=$('cmProviderSaveResult');result.style.display='block';result.className='connResult bad';result.textContent='Remove नहीं हो पाया: '+String(error?.message||error);}
+    catch(error){const result=$('cmProviderSaveResult');result.style.display='block';result.className='connResult bad';result.textContent='Removal failed: '+String(error?.message||error);}
   }
 
   async function load(){
@@ -226,7 +226,7 @@
     if(busy)return;
     const client=currentDb(),u=currentUser();
     const out=$('cmGeminiResult');
-    if(!client||!u){out.style.display='block';out.className='connResult bad';out.textContent='पहले Content Manager में sign in करें।';return;}
+    if(!client||!u){out.style.display='block';out.className='connResult bad';out.textContent='Sign in to your Content Manager workspace first.';return;}
     busy=true;render();
     const result=$('cmGeminiResult');result.style.display='block';result.className='connResult';result.textContent='Testing the configured provider chain…';
     try{
@@ -248,7 +248,7 @@
       result.className='connResult bad';
       result.textContent=message.includes('missing_keys')||message.toLowerCase().includes('no ai provider')||message.toLowerCase().includes('could not reach a configured')
         ?'No saved AI provider is available. Add a provider API key and run the test again.\n\nDetails: '+message
-        :'Connection test failed. The provider is not marked as verified.\n\nतकनीकी विवरण: '+message;
+        :'Connection test failed. The provider is not marked as verified.\n\nTechnical details: '+message;
     }finally{busy=false;const button=$('cmTestGemini');if(button){button.disabled=false;button.textContent='Test AI Connections';}}
   }
   function mount(){
