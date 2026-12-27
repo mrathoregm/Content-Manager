@@ -1,4 +1,4 @@
-name: Validate Creator Brain and Web Research
+name: Validate Video Manager and AI Provider Routing
 on:
   push:
     branches: [ai-studio-rebuild]
@@ -9,7 +9,7 @@ on:
       - "index.html"
       - "supabase/functions/creator-brain/**"
       - "supabase/functions/creator-ai/**"
-      - "supabase/functions/creator-ai/**"
+      - "supabase/functions/_shared/**"
       - ".github/workflows/validate-core-intelligence.yml"
   pull_request:
     branches: [main]
@@ -19,6 +19,8 @@ on:
       - "CREATOR_BRAIN_PLAYBOOK.md"
       - "index.html"
       - "supabase/functions/creator-brain/**"
+      - "supabase/functions/creator-ai/**"
+      - "supabase/functions/_shared/**"
 jobs:
   syntax:
     runs-on: ubuntu-latest
@@ -34,5 +36,5 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
-      - name: Type-check Creator Brain Edge Functions
+      - name: Type-check Video Manager Edge Functions
         run: deno check --no-lock supabase/functions/creator-brain/index.ts supabase/functions/creator-ai/index.ts

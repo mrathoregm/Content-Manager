@@ -1,4 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { generateWithProviderChain } from "../_shared/video-ai-manager.ts";
 
 declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void };
 
@@ -14,6 +15,16 @@ const json = (body: unknown, status = 200) =>
     headers: { ...cors, "Content-Type": "application/json" },
   });
 
+function validateVideoAgentOutput(action:string, output:string):string|null {
+  if (output.trim().length < 80) return "The answer is too short to be a complete video deliverable.";
+  const parseJson=()=>{try{return JSON.parse(output.trim().replace(/^`{3}(?:json)?\s*/i,"").replace(/\s*`{3}$/,""));}catch{return null;}};
+  if (action==="ideas") { const value=parseJson(); if (!Array.isArray(value?.ideas) || value.ideas.length < 5) return "Return valid JSON containing five original ideas in the required ideas array."; }
+  if (action==="quality_check") { const value=parseJson(); if (!["PASS","REVISE","AVOID"].includes(String(value?.verdict||"").toUpperCase())) return "Return the required valid JSON quality report with verdict PASS, REVISE, or AVOID."; }
+  if (action==="copyright_review") { const value=parseJson(); if (!["PASS_WITH_DOCUMENTATION","NEEDS_USER_CHOICE","BLOCKED"].includes(String(value?.overall_status||""))) return "Return the required valid JSON copyright risk report and overall_status."; }
+  if (action==="script" && !/(SCRIPT:|स्क्रिप्ट|संवाद|दृश्य)/i.test(output)) return "The video script is missing spoken script or scene/dialogue content.";
+  if (action==="production_pack" && !/(VIDEO_GENERATION_PROMPT|storyboard|स्टोरीबोर्ड|scene|दृश्य)/i.test(output)) return "The production package must include a shot-by-shot storyboard and standalone video-generation prompt.";
+  return null;
+}
 
 async function runTrendResearchInBackground(args: {
   supabaseUrl: string; supabaseKey: string; authorization: string; jobId: string;
@@ -84,62 +95,24 @@ async function runTrendResearchInBackground(args: {
     const feedText = sources.length
       ? "CURRENT TOPIC-SPECIFIC WEB SEARCH AND NEWS RESULTS. Treat snippets as evidence to inspect, not unquestionable facts; cite URLs and dates. These results do not prove social-platform rankings:\\n" + sources.map((item) => "- [" + item.source_type + "] " + item.title + " | " + item.url + " | " + (item.published || "date not supplied") + (item.content ? " | " + item.content : "")).join("\\n")
       : "No sufficiently relevant web/news items were found for this exact topic. Say evidence is limited; do not replace it with unrelated trends or invented sources.";
-    const apiKey = Deno.env.get("GEMINI_API_KEY");
-    if (!apiKey) throw new Error("GEMINI_API_KEY is not configured in Supabase Edge Function Secrets.");
-    const prompt = "You are the research agent inside Content Manager — Creator Command Center. This request originated from: " + siteContext + ". Follow that section's purpose first; do not answer as a generic chatbot. Creator profile/niche: " + (niche || "Indian home-video creator: relatable home, family, everyday-life and situational videos; do not drift into unrelated niches") + ". Platforms: " + (platforms || "YouTube, Instagram and Facebook") + ". Language: " + (language || "Hinglish") + ". Primary topic supplied by the user: " + JSON.stringify(topic) + ". Even one word is a valid topic: infer the narrowest sensible creator angle from it, but do not broaden it into unrelated topics. Use the supplied topic-specific general web search results and Google News RSS article results as limited live research evidence. They are not a complete web crawl or proof of social-platform trends. If no directly relevant recent items are supplied, say that current evidence is limited and do not invent sources. Search India/Indian audience context unless the topic clearly specifies another geography. Include only sources directly relevant to the topic and this site section; exclude unrelated national headlines, sports, weather, politics or celebrity news unless explicitly requested. Distinguish verified web facts from interpretation and original creative ideas. Do not claim social-platform virality, rankings, views or search volume unless a source explicitly verifies those metrics. Return: (1) concise current signals with dates and source-backed facts, (2) what those signals mean for this creator, (3) five original video ideas/hooks tightly matched to the topic and section, (4) suggested formats for selected platforms, (5) fact-check/copyright risks, (6) source links. If search returns no useful relevant evidence, state that instead of filling space with unrelated trends.\n\n" + feedText
-    const configuredModel = Deno.env.get("GEMINI_MODEL") || "gemini-3.8-flash";
-    const modelCandidates = [...new Set([
-      configuredModel,
-      "gemini-3.5-flash-lite",
-      "gemini-3.5-flash",
-    ])];
-    let result: any = null;
-    let model = configuredModel;
-    let lastModelError = "AI model is temporarily unavailable.";
-    for (let attempt = 0; attempt < modelCandidates.length; attempt++) {
-      model = modelCandidates[attempt];
-      try {
-        const aiResponse = await fetch(
-          "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=" + encodeURIComponent(apiKey),
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              system_instruction: {
-                parts: [{ text: "You are the autonomous Hindi-language creator agent inside Content Manager. Write all user-facing output in clear natural Hindi (Devanagari); preserve URLs, proper nouns and necessary English platform terms. Follow the originating website section and selected category. Never fabricate sources, current dates, licenses, trend rankings or live metrics. Prefer clear headings and useful production-ready detail." }],
-              },
-              contents: [{ role: "user", parts: [{ text: prompt }] }],
-              generationConfig: { temperature: 0.55, maxOutputTokens: 4200 },
-            }),
-            signal: AbortSignal.timeout(38000),
-          },
-        );
-        result = await aiResponse.json().catch(() => ({}));
-        if (aiResponse.ok) break;
-        const apiMessage = result?.error?.message || ("Gemini request failed (" + aiResponse.status + ").");
-        lastModelError = apiMessage;
-        const retryable = [408, 429, 500, 502, 503, 504].includes(aiResponse.status);
-        if (!retryable || attempt === modelCandidates.length - 1) {
-          throw new Error(apiMessage);
-        }
-        console.warn("Trend research model unavailable; trying fallback:", model, aiResponse.status);
-      } catch (error) {
-        lastModelError = error instanceof Error ? error.message : String(error);
-        const retryable = /temporar|high demand|overload|unavailable|503|429|timeout|timed out|fetch failed/i.test(lastModelError);
-        if (!retryable || attempt === modelCandidates.length - 1) throw new Error(lastModelError);
-        console.warn("Trend research model attempt failed; trying fallback:", model, lastModelError);
-      }
-      await new Promise((resolve) => setTimeout(resolve, 1200 * (attempt + 1)));
-    }
-    if (!result?.candidates?.[0]?.content?.parts) {
-      throw new Error("All available AI models are currently busy. Last error: " + lastModelError);
-    }
-    const parts = result?.candidates?.[0]?.content?.parts || [];
-    const output = parts.map((part: { text?: string }) => part.text || "").filter(Boolean).join("\n").trim();
+    const prompt = "You are the research agent inside Content Manager — Video Manager. This request originated from: " + siteContext +
+      ". Creator profile: " + (niche || "Hindi video creator for Indian audience") +
+      ". Platforms: " + platforms + ". Language: Hindi. Topic: " + JSON.stringify(topic) +
+      ". Use supplied current web/news evidence only as source leads; distinguish verified facts from interpretation and original creative ideas. Do not invent trends, views, rankings or citations. Return current relevant signals, creator relevance, five original video ideas, fact-check/copyright risks and source links.\\n\\n" + feedText;
+    const generated = await generateWithProviderChain({
+      systemInstruction: "You are the research agent inside Content Manager. Write clear natural Hindi. Use only supplied source leads; distinguish verified facts, interpretation and original ideas. Never invent sources or claim social virality without evidence.",
+      prompt,
+      generationConfig: { temperature: 0.55, maxOutputTokens: 4200 },
+      validate: (candidate) => candidate.trim().length < 120 ? "The research report is incomplete. Include current signals, creator relevance, original video ideas, risks and source URLs." : null,
+    });
+    const output = generated.text;
+    const model = generated.model;
+    const provider = generated.provider;
+    const usage = generated.usage;
     if (!output) throw new Error("AI returned an empty research report. Please retry.");
     await updateJob({
       status: "completed",
-      output: { action: "trend_research", output, sources, research_query: query, model, usage: result?.usageMetadata || null },
+      output: { action: "trend_research", output, sources, research_query: query, provider, model, providers_tried: generated.providersTried, usage },
       error_message: null,
       finished_at: new Date().toISOString(),
     });
@@ -167,11 +140,6 @@ Deno.serve(async (req: Request) => {
   });
   if (!authCheck.ok) return json({ error: "Your session is invalid or expired. Please sign in again." }, 401);
   const authUser = await authCheck.json().catch(() => ({}));
-
-  const apiKey = Deno.env.get("GEMINI_API_KEY");
-  if (!apiKey) return json({
-    error: "AI engine is deployed, but it is not activated yet. Add a free Google AI Studio Gemini API key in Supabase Edge Function Secrets as GEMINI_API_KEY. The key stays on the server and is never exposed in this website."
-  }, 503);
 
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return json({ error: "Invalid JSON request." }, 400); }
@@ -323,58 +291,35 @@ Deno.serve(async (req: Request) => {
     }
   }
 
-  const configuredModel = Deno.env.get("GEMINI_MODEL") || "gemini-3.8-flash";
-  const modelCandidates = [...new Set([configuredModel, "gemini-3.5-flash-lite", "gemini-3.8-flash"])];
-  const requestBody: Record<string, unknown> = {
-    system_instruction: {
-      parts: [{ text: "You are a careful, practical AI creator assistant for one Indian creator. Never claim to have published content, edited a video file, or verified a live metric unless you actually did. Prefer original, monetization-safe work. Be concise but useful. Do not invent facts or sources." }],
-    },
-    contents: [{ role: "user", parts: [{ text: "SITE CONTEXT: " + siteContext + ". You are an AI agent operating inside this exact Content Manager section, not a generic chatbot. Follow the section purpose. " + (autoDiscover ? "AUTO-DISCOVER MODE: The user wants current trend-inspired originality, not random topics and not copying. Prioritize freshest available India trend evidence for meme patterns, short-video ideas, editing styles and audio/sound cues. Treat RSS/news as limited leads only, never as proof of live platform rankings. State evidence gaps honestly. Create new original concepts inspired by broad patterns; never copy source videos, meme assets, scripts, catchphrases or audio recordings. Suggest commercial/trending music only via the relevant platform’s own licensed library; otherwise use original music/SFX. " : "") + "CREATOR PROFILE: " + (niche || "Indian home-video creator focused on relatable home, family and everyday-life videos; do not drift into unrelated niches") + ". LANGUAGE: " + language + ". PLATFORMS: " + platforms + ". USER TOPIC: " + topic + ". Treat even a one-word topic as valid, infer only a narrow relevant angle, and never pad the answer with unrelated trending subjects. When current facts, trends, examples, audio, platform rules or references matter, use Google Search grounding and prefer recent, directly relevant India sources. Never invent dates, rankings, metrics or source links. Clearly separate verified facts from creative suggestions. " + instructions[action] + (externalResearch ? "\n\nCURRENT RESEARCH LEADS (filter strictly for relevance; not proof of platform virality):\n" + externalResearch : "") }] }],
-    generationConfig: { temperature: action === "quality_check" ? 0.2 : 0.75, maxOutputTokens: action === "trend_research" ? 2600 : action === "ideas" ? 3000 : action === "series_plan" ? 7500 : action === "production_pack" ? 6500 : 5000, ...(["ideas", "quality_check"].includes(action) ? { responseMimeType: "application/json" } : {}) },
+  const systemInstruction = "You are a careful, practical video-production agent for an Indian creator. Never claim to have rendered a video file, published content, or verified a live metric unless you actually did. Prefer original, monetization-conscious work. Do not invent facts, sources, licenses or capabilities.";
+  const generationPrompt = "SITE CONTEXT: " + siteContext + ". You are an AI agent operating inside this exact Video Manager section, not a generic chatbot. Follow the section purpose. " +
+    "CREATOR PROFILE: " + (niche || "Hindi video creator focused on original, audience-first video content") + ". LANGUAGE: Hindi. PLATFORMS: " + platforms + ". USER TOPIC: " + topic +
+    ". Treat even a one-word topic as valid, infer only a narrow relevant angle, and never pad the answer with unrelated trends. When current facts, trends, examples, platform rules or references matter, use supplied web research leads and prefer official/recent sources. Never invent dates, rankings, metrics or source links. Clearly separate verified facts from creative suggestions. " +
+    instructions[action] + (externalResearch ? "\\n\\nCURRENT RESEARCH LEADS (filter strictly for relevance; not proof of platform virality):\\n" + externalResearch : "");
+  const generationConfig:Record<string,unknown> = {
+    temperature: action === "quality_check" ? 0.2 : 0.75,
+    maxOutputTokens: action === "trend_research" ? 2600 : action === "ideas" ? 3000 : action === "series_plan" ? 7500 : action === "production_pack" ? 6500 : 5000,
+    ...(["ideas","quality_check"].includes(action) ? { responseMimeType: "application/json" } : {}),
   };
+  let generated:any;
+  try {
+    generated = await generateWithProviderChain({
+    systemInstruction,
+    prompt: generationPrompt,
+    generationConfig,
+    validate: (candidate) => validateVideoAgentOutput(action,candidate),
+    excludeProviders: Array.isArray(body.exclude_providers) ? body.exclude_providers.map(String).slice(0,12) : [],
+  });
 
-
-  let result: any = null;
-  let model = configuredModel;
-  let lastProviderError = "Gemini could not complete this task.";
-  for (let attempt = 0; attempt < modelCandidates.length; attempt++) {
-    model = modelCandidates[attempt];
-    try {
-      const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
-        { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(requestBody), signal: AbortSignal.timeout(24000) },
-      );
-      const data = await response.json().catch(() => ({}));
-      if (response.ok) {
-        result = data;
-        break;
-      }
-      lastProviderError = data?.error?.message || "Gemini returned HTTP " + response.status;
-      const retryable = [408, 429, 500, 502, 503, 504].includes(response.status);
-      if (!retryable || attempt === modelCandidates.length - 1) {
-        return json({ error: lastProviderError, provider_status: response.status }, response.status === 429 ? 429 : 502);
-      }
-      console.warn("Creator task model unavailable; trying fallback:", model, response.status);
-    } catch (error) {
-      lastProviderError = error instanceof Error ? error.message : String(error);
-      if (attempt === modelCandidates.length - 1) break;
-      console.warn("Creator task model attempt failed; trying fallback:", model, lastProviderError);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 900 * (attempt + 1)));
+  } catch (error) {
+    const message=error instanceof Error?error.message:String(error);
+    console.error("Video task provider chain failed:",message);
+    return json({error:message,provider_status:"unavailable"},503);
   }
-  if (!result) {
-    return json({ error: "All configured Gemini models are temporarily unavailable. " + lastProviderError, provider_status: 503 }, 503);
-  }
-
-  const parts = result?.candidates?.[0]?.content?.parts || [];
-  const output = parts.map((part: { text?: string }) => part.text || "").filter(Boolean).join("\n").trim();
-  if (!output) return json({ error: "The AI returned an empty response. Please try again." }, 502);
-
-  const grounding = result?.candidates?.[0]?.groundingMetadata;
-  const sources = (grounding?.groundingChunks || [])
-    .map((chunk: { web?: { uri?: string; title?: string } }) => chunk.web)
-    .filter((web: { uri?: string } | undefined) => !!web?.uri)
-    .map((web: { uri?: string; title?: string }) => ({ title: web.title || web.uri, url: web.uri }));
-
-  return json({ action, output, sources: [...researchSources, ...sources], model, usage: result?.usageMetadata || null });
+  const output = generated.text;
+  const provider = generated.provider;
+  const model = generated.model;
+  const usage = generated.usage;
+  const sources = researchSources;
+  return json({ action, output, sources, provider, model, providers_tried: generated.providersTried, usage });
 });

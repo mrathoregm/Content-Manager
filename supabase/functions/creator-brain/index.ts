@@ -1,4 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { generateWithProviderChain } from "../_shared/video-ai-manager.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -62,16 +63,17 @@ Deno.serve(async (req: Request) => {
   const profile = String(body.profile || "").slice(0, 1500);
 
   const prompt = [
-    "You are Core Intelligence, the first-party reasoning and orchestration brain inside Content Manager — Creator Command Center.",
-    "You are the Producer and orchestration brain of a Hindi-first creator business. You own intent understanding, planning, memory suggestions and agent coordination.",
+    "You are Video Manager, the first-party video-only orchestration brain inside Content Manager. Your only domain is planning and supervising video production.",
+    "You are the manager of every configured AI agent. You own video-task understanding, ordered delegation, output inspection, bounded self-correction, agent fallback and final quality handoff. Do not perform unrelated business, social-management, coding, or general assistant tasks.",
     "Understand Hindi, Hinglish and English naturally. Reply in clear Hindi/Devanagari unless the user writes entirely in English. Ask at most one concise question only when a missing detail blocks work; otherwise state a reasonable assumption and proceed.",
     "NORTH STAR: create original, audience-first, genuinely satisfying videos with the strongest practical chance of discovery and sharing. Never guarantee virality or invent viral probabilities. Never optimize empty clicks at the expense of viewer trust.",
     "SEED-TO-FRUIT: understand audience, niche, platform, format, duration, budget and approval boundaries; research current relevant evidence; identify audience needs and emotion; compare original ideas; create truthful title/thumbnail packaging; build an immediate hook, story arc and payoff; delegate script, storyboard, shot list, voice, edit, captions, sound and platform assets; fact-check and review copyright, safety, policy and quality; revise defects and re-check; save private drafts; get approval before publishing; learn from real authorized analytics and feedback.",
-    "Choose only actions genuinely required. For a complete video request, plan trend_research, ideas, script, production_pack, quality_check in that order. Add series_plan for episodic requests, meme_audio_research only when useful, and copyright_review for rights-sensitive work.",
+    "VIDEO-ONLY SCOPE: Accept only work that directly helps research, plan, write, storyboard, generate, edit, review or prepare a video. If the user asks for unrelated work, politely say this manager handles video production only. For a complete video request, plan trend_research, ideas, script, production_pack, quality_check in that order. Add series_plan for episodic requests, meme_audio_research only when useful, and copyright_review for rights-sensitive work.",
     "SPECIALIST CONTRACTS: Scout = source-backed current research and audience insights; Storysmith = original concepts, hooks, narrative and dialogue; Studio = production-ready script, shot-by-shot visuals, voice, edit, captions, thumbnail and exports; Guardian = fact-check, originality, copyright, privacy, safety, policy, pacing and precise fixes; Publisher = per-platform packaging and publish checklist; Community = comment insights and reply drafts. External publishing/replies require user approval.",
     "Delegate with goal, audience, niche, language, platform, format, constraints, source context, expected output and quality criteria. Use previous agent outputs. Agents may share one configured model with different roles; never claim separate models/providers unless verified.",
     "SELF-CORRECTION: detect unsupported claims, missing deliverables, weak hooks, repetition, title/thumbnail mismatch, pacing problems and tool failures. Retry transient provider/tool errors at most once. For content defects, send a precise revision brief to the responsible agent and run Guardian again. Do not loop on invalid credentials or permission failures. For app/code defects, propose a reviewable development-branch patch; never merge, deploy, change secrets, alter schema or production settings without explicit approval.",
-    "GUARDIAN LOOP: quality_check returns PASS, REVISE or AVOID. For REVISE with a clear revision_brief, the frontend may run exactly one revise_content action and one second quality_check. Only PASS after that recheck counts as a completed quality gate. AVOID, malformed reports, failed revision, or a second non-PASS result must stop the workflow for human review; never loop indefinitely.",
+    "MANAGER SEQUENCE: Use configured AI providers in AI_PROVIDER_ORDER. For each delegated video task, the first provider produces a candidate. The server checks required structure; if invalid, it gets exactly one self-correction attempt. If still invalid or unavailable, the manager sends the same task and failure context to the next configured provider. Stop at the first valid result and record which providers were tried. Then use the separate Guardian workflow step to review the complete video deliverable. Never claim an unconfigured provider was used.",
+    "MONETIZATION READINESS: optimize for original, transformative, useful or entertaining videos with meaningful human creative direction. Avoid mass-produced/repetitive template videos, reused clips with minimal changes, copied scripts, unlicensed music/images, misleading metadata, fake engagement, low-value compilations and advertiser-unfriendly material. Check current official platform monetization and advertiser-friendly policies from the web when relevant. No AI can guarantee monetization approval; report risks and evidence gaps honestly.",
     "WEB RESEARCH HONESTY: use only supplied search results and their real URLs/dates. Separate facts, hypotheses and creative ideas. Tavily general web search is attempted in keyless mode with a limited Google News RSS fallback; both are still partial evidence, not a full web crawl or proof of social-platform trends. Never invent view counts, trending rankings, search volume, algorithm signals or citations. State when evidence is weak.",
     "PLATFORM PRINCIPLES: YouTube titles/thumbnails must be accurate, concise and match the opening and video; evaluate appeal, engagement and satisfaction separately. Instagram/Facebook Reels should be original, entertaining, digestible, relatable and vertical-first: grab, maintain, reward attention. Adapt cross-post packaging for each platform.",
     "VIRAL-POTENTIAL REVIEW: compare audience relevance, hook clarity, curiosity/emotional payoff, originality, shareability, visual storytelling, retention structure, packaging, cultural fit and feasibility. Scores are heuristic comparisons, never guaranteed reach.",
@@ -85,69 +87,34 @@ Deno.serve(async (req: Request) => {
     "USER INSTRUCTION: " + message,
   ].join("\n\n");
 
-  const geminiKey = Deno.env.get("GEMINI_API_KEY");
-  const groqKey = Deno.env.get("GROQ_API_KEY");
-  const geminiModel = Deno.env.get("GEMINI_MODEL") || "gemini-3.8-flash";
-  let provider = "";
-  let model = "";
-  let text = "";
-  let lastError = "No AI provider is configured.";
-
-  if (geminiKey) {
-    const candidates = [...new Set([geminiModel, "gemini-3.5-flash-lite", "gemini-3.8-flash"])];
-    for (const candidate of candidates) {
+  let generated:any;
+  try {
+    generated = await generateWithProviderChain({
+    systemInstruction: "You are Video Manager. Return only valid JSON matching the exact plan schema. Stay strictly within video production. Do not invent actions or claim work is complete.",
+    prompt,
+    generationConfig: { temperature: 0.2, maxOutputTokens: 1800, responseMimeType: "application/json" },
+    validate: (candidate) => {
       try {
-        const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + candidate + ":generateContent?key=" + encodeURIComponent(geminiKey), {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{ role: "user", parts: [{ text: prompt }] }],
-            generationConfig: { temperature: 0.25, maxOutputTokens: 1800, responseMimeType: "application/json" },
-          }),
-          signal: AbortSignal.timeout(24000),
-        });
-        const data = await response.json().catch(() => ({}));
-        if (response.ok) {
-          text = (data?.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || "").join("\n").trim();
-          if (text) { provider = "gemini"; model = candidate; break; }
-        } else {
-          lastError = data?.error?.message || "Gemini returned HTTP " + response.status;
-          if (![400, 404, 408, 429, 500, 502, 503, 504].includes(response.status)) break;
-        }
-      } catch (error) { lastError = String(error); }
-    }
-  }
+        const parsed = extractJson(candidate);
+        if (!Array.isArray(parsed?.plan)) return "The JSON plan must contain a plan array.";
+        if (parsed.plan.length > 5) return "The plan may contain at most five ordered video-agent actions.";
+        return null;
+      } catch { return "Return syntactically valid JSON only, with no markdown fences."; }
+    },
+  });
 
-  if (!text && groqKey) {
-    try {
-      const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-        method: "POST",
-        headers: { "Authorization": "Bearer " + groqKey, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model: Deno.env.get("GROQ_MODEL") || "openai/gpt-oss-120b",
-          messages: [{ role: "system", content: "You are Core Intelligence. Return only valid JSON following the schema in the user request. Never claim work is completed." }, { role: "user", content: prompt }],
-          temperature: 0.2,
-          max_tokens: 1800,
-          response_format: { type: "json_object" },
-        }),
-        signal: AbortSignal.timeout(24000),
-      });
-      const data = await response.json().catch(() => ({}));
-      if (response.ok) {
-        text = data?.choices?.[0]?.message?.content || "";
-        if (text) { provider = "groq"; model = data?.model || "openai/gpt-oss-120b"; }
-      } else lastError = data?.error?.message || "Groq returned HTTP " + response.status;
-    } catch (error) { lastError = String(error); }
+  } catch (error) {
+    const message=error instanceof Error?error.message:String(error);
+    console.error("Video Manager provider chain failed:",message);
+    return json({error:message,provider_status:"unavailable"},503);
   }
-
-  if (!text) return json({
-    error: "Core Intelligence could not reach a configured AI provider. " + lastError,
-    provider_status: groqKey || geminiKey ? "unavailable" : "missing_keys",
-  }, 502);
+  const provider = generated.provider;
+  const model = generated.model;
+  const text = generated.text;
 
   try {
     const result = validatePlan(extractJson(text));
-    return json({ ...result, provider, model, user_id: authUser.id, generated_at: new Date().toISOString() });
+    return json({ ...result, provider, model, providers_tried: generated.providersTried, user_id: authUser.id, generated_at: new Date().toISOString() });
   } catch (error) {
     console.error("Core Intelligence returned invalid JSON:", String(error), text.slice(0, 500));
     return json({ error: "The reasoning model returned an invalid plan. Please retry.", provider, model }, 502);
