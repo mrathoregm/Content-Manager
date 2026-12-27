@@ -203,12 +203,12 @@ def create_script(brief:dict[str,Any],research:dict[str,Any],providers:list[dict
             raw,model=call_text_provider(provider,system,prompt)
             try:
                 scenes=validate_scenes(parse_json_payload(raw))
-                if brief.get("custom_voiceover_text") and re.sub(r"\\s+","", "".join(s["voiceover_text"] for s in scenes))!=re.sub(r"\\s+","",str(brief["custom_voiceover_text"])):
+                if brief.get("custom_voiceover_text") and re.sub(r"\s+","", "".join(s["voiceover_text"] for s in scenes))!=re.sub(r"\s+","",str(brief["custom_voiceover_text"])):
                     raise PipelineError("Generated scene narration did not preserve the supplied voiceover script exactly.")
             except Exception as issue:
                 repair=prompt+"\n\nYour previous response failed validation: "+str(issue)+"\nReturn corrected complete JSON only.\nPrevious response:\n"+raw[:8000]
                 raw,model=call_text_provider(provider,system,repair);scenes=validate_scenes(parse_json_payload(raw))
-                if brief.get("custom_voiceover_text") and re.sub(r"\\s+","", "".join(s["voiceover_text"] for s in scenes))!=re.sub(r"\\s+","",str(brief["custom_voiceover_text"])):
+                if brief.get("custom_voiceover_text") and re.sub(r"\s+","", "".join(s["voiceover_text"] for s in scenes))!=re.sub(r"\s+","",str(brief["custom_voiceover_text"])):
                     raise PipelineError("Repaired scene narration did not preserve the supplied voiceover script exactly.")
             return scenes,{"provider":pid,"model":model,"fallback_order":"Groq -> OpenRouter Free -> Gemini"}
         except Exception as exc:
