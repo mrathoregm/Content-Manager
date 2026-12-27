@@ -46,7 +46,8 @@
   const {error:saveError}=await c.from('creator_settings').upsert({owner_id:u.id,preferences},{onConflict:'owner_id'});
   if(saveError)throw saveError;
  }
- function statusLabel(step){return step.status==='done'?'✓ Done':step.status==='running'?'Running':step.status==='review'?'Needs review':step.status==='error'?'Error':'Pending'}
+ function statusLabel(step){return step.status==='done'?'✓ Done':step.status==='running'?'Running':step.status==='review'?'Needs review':step.status==='stale'?'Needs refresh':step.status==='error'?'Error':'Pending'}
+ function markDownstreamStale(index){state.steps.slice(index+1).forEach(step=>{if(step.status==='done'||step.status==='review'||step.status==='idle'||step.status==='error'){step.status='stale';step.approvedAt=null}})}
  function renderStudio(){
   const root=$('cmCreatorStudio');if(!root)return;
   const active=state.steps[state.active]||state.steps[0],meta=STEPS[state.active];
@@ -73,11 +74,11 @@
   $('cmPipelineTopic').addEventListener('change',e=>{state.topic=e.target.value;persistState().catch(err=>notify(err.message))});
   root.querySelectorAll('[data-step-index]').forEach(b=>b.addEventListener('click',()=>{state.active=Number(b.dataset.stepIndex);renderStudio();persistState().catch(()=>{})}));
   $('cmToggleEdit').onclick=()=>{active.edit=!active.edit;renderStudio()};
-  $('cmSaveEdit')?.addEventListener('click',async()=>{active.output=$('cmManualText').value;active.edit=false;active.status='review';active.approvedAt=null;active.updatedAt=new Date().toISOString();await persistState();renderStudio();notify('Saved')});
+  $('cmSaveEdit')?.addEventListener('click',async()=>{active.output=$('cmManualText').value;active.edit=false;active.status='review';active.approvedAt=null;active.updatedAt=new Date().toISOString();markDownstreamStale(state.active);await persistState();renderStudio();notify('Saved')});
   $('cmRefineInput').addEventListener('input',e=>active.refine=e.target.value);
   $('cmRefine').onclick=async()=>{active.refine=$('cmRefineInput').value.trim();await runStep(state.active,active.refine);};
   $('cmRunStep').onclick=()=>runStep(state.active,'');
-  $('cmApproveNext').onclick=async()=>{if(!active.output.trim()){notify('Generate output first');return}active.status='done';active.approvedAt=new Date().toISOString();if(state.active<4)state.active++;await persistState();renderStudio();};
+  $('cmApproveNext').onclick=async()=>{if(!active.output.trim()||!['review','done'].includes(active.status)){notify('Regenerate this step first');return}active.status='done';active.approvedAt=new Date().toISOString();if(state.active<4)state.active++;await persistState();renderStudio();};
   $('cmAutoPilot').onclick=()=>toggleAutoPilot(state.active);
  }
  async function executeAI(action,prompt){
@@ -90,6 +91,7 @@
  async function runStep(index,refine=''){
   if(running)return;const step=state.steps[index],meta=STEPS[index];
   if(!state.topic.trim()){notify('Enter a topic first');return}
+  if(index>0&&state.steps.slice(0,index).some(previous=>previous.status!=='done')){notify('Approve previous steps first');return}
   running=true;step.status='running';renderStudio();
   try{
    const context='CREATOR TOPIC: '+state.topic+'\nCURRENT STEP: '+meta.title+'\n'+(refine?'USER REFINEMENT: '+refine+'\n':'')+'Use prior approved outputs only as context; do not regenerate earlier steps.\nPRIOR APPROVED OUTPUTS:\n'+state.steps.slice(0,index).map((s,i)=>'STEP '+(i+1)+': '+String(s.output||'').slice(0,5000)).join('\n\n');
@@ -100,15 +102,17 @@
    }else if(index===4){
     const quality=await executeAI('quality_check',context+'\nReview the current complete content pack for factual, platform and safety issues. Return a clear verdict and fixes.');
     const rights=await executeAI('copyright_review',context+'\nCheck copyright and reuse risk for the current content pack. Do not invent licenses or claim verification without evidence.');
-    step.output='QUALITY REVIEW\n'+quality+'\n\nCOPYRIGHT REVIEW\n'+rights;
+    const finalPack=state.steps.slice(0,4).map((item,i)=>'STEP 0'+(i+1)+' · '+STEPS[i].title+'\n'+(item.output||'Missing output')).join('\n\n');
+    step.output='FINAL ASSEMBLY PACK\n'+finalPack+'\n\nQUALITY REVIEW\n'+quality+'\n\nCOPYRIGHT REVIEW\n'+rights;
    }else step.output=await executeAI(meta.action,context);
-   step.status=state.auto?'done':'review';step.approvedAt=state.auto?new Date().toISOString():null;step.updatedAt=new Date().toISOString();step.refine='';
+   step.status=state.auto?'done':'review';step.approvedAt=state.auto?new Date().toISOString():null;step.updatedAt=new Date().toISOString();step.refine='';markDownstreamStale(index);
    await persistState();
   }catch(error){step.status='error';await persistState().catch(()=>{});notify(error.message||'Step failed');}
   finally{running=false;renderStudio()}
  }
  async function toggleAutoPilot(start){
   state.auto=!state.auto;const enabled=state.auto;renderStudio();
+  if(enabled&&state.steps.slice(0,start).some(step=>step.status!=='done')){state.auto=false;renderStudio();notify('Approve previous steps first');return}
   if(!enabled){await persistState();notify('Auto-Pilot paused');return}
   for(let i=start;i<5&&state.auto;i++){
    if(state.steps[i].status==='done')continue;
