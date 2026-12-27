@@ -27,11 +27,11 @@ Deno.serve(async(req:Request)=>{
   let body:any={};
   try{body=await req.json();}catch{return json({error:"Invalid request body."},400);}
   const action=String(body.action||"list");
-  const rpcName=action==="save"?"save_video_ai_provider":action==="delete"?"delete_video_ai_provider":action==="list"?"list_video_ai_providers":"";
+  const rpcName=action==="save"?"save_video_ai_provider":action==="delete"?"delete_video_ai_provider":action==="list"?"list_video_ai_providers":action==="registry"?"list_user_api_keys":"";
   if(!rpcName) return json({error:"Unsupported action."},400);
   if(action==="save"&&!allowed.has(String(body.provider_id||"").toLowerCase())) return json({error:"Unsupported AI provider."},400);
   if(action==="save"&&typeof body.api_key!=="string") return json({error:"Enter an API key."},400);
-  const args=action==="save"?{
+  const args=action==="registry"?{p_owner_id:ownerId}:action==="save"?{
     p_owner_id:ownerId,
     p_provider_id:String(body.provider_id).toLowerCase(),
     p_api_key:body.api_key,
