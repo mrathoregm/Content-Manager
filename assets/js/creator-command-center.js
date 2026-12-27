@@ -95,7 +95,7 @@
   if(!state.topic.trim()){notify('Enter a topic first');return}
   running=true;step.status='running';renderStudio();
   try{
-   const context='CREATOR TOPIC: '+state.topic+'\nCURRENT STEP: '+meta.title+'\n'+(refine?'USER REFINEMENT: '+refine+'\n':'')+'Use prior approved outputs only as context; do not regenerate earlier steps.\nPRIOR APPROVED OUTPUTS:\n'+state.steps.slice(0,index).map((s,i)=>'STEP '+(i+1)+': '+s.output.slice(0,5000)).join('\n\n');
+   const context='CREATOR TOPIC: '+state.topic+'\nCURRENT STEP: '+meta.title+'\n'+(refine?'USER REFINEMENT: '+refine+'\n':'')+'Use prior approved outputs only as context; do not regenerate earlier steps.\nPRIOR APPROVED OUTPUTS:\n'+state.steps.slice(0,index).map((s,i)=>'STEP '+(i+1)+': '+String(s.output||'').slice(0,5000)).join('\n\n');
    if(index===4){
     const quality=await executeAI('quality_check',context+'\nReview the current complete content pack for factual, platform and safety issues. Return a clear verdict and fixes.');
     const rights=await executeAI('copyright_review',context+'\nCheck copyright and reuse risk for the current content pack. Do not invent licenses or claim verification without evidence.');
@@ -156,7 +156,7 @@
   if(isText){
    status.textContent='Testing · small token request…';
    const excluded=TEXT_PROVIDERS.map(x=>x[0]).filter(x=>x!==id);
-   try{const out=await executeAI('quality_check','Return only the exact text CONNECTION_OK. This is a minimal connectivity check.',excluded);status.textContent=/CONNECTION_OK/i.test(out)?'Connected':'Response received';}
+   try{const out=await executeAI('quality_check','Return only the exact text CONNECTION_OK. This is a minimal connectivity check.',excluded);status.textContent=out?'Connected':'No response';}
    catch(e){status.textContent='Test failed: '+(e.message||'Connection error')}return;
   }
   if(!key){status.textContent='Re-enter key to test';return}
