@@ -4,7 +4,7 @@ Secrets come from a Supabase Vault bridge authenticated with GitHub Actions OIDC
 Provider keys are never passed as workflow inputs or printed in logs.
 """
 from __future__ import annotations
-import json, os, re, subprocess, sys, textwrap, time
+import base64, json, os, re, subprocess, sys, textwrap, time
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote, urlparse
@@ -177,6 +177,7 @@ def validate_scenes(value:Any)->list[dict[str,str]]:
         if not isinstance(raw,dict):raise PipelineError(f"Scene {index} is not an object.")
         scene={key:str(raw.get(key,"")).strip() for key in required}
         if any(not scene[k] for k in required):raise PipelineError(f"Scene {index} is missing a required field.")
+        scene["scene_id"]=f"scene_{index:02d}"
         scene["visual_type"]=scene["visual_type"].lower()
         if scene["visual_type"] not in ("image","video"):raise PipelineError(f"Scene {index} visual_type must be image or video.")
         if len(scene["voiceover_text"])>1400:raise PipelineError(f"Scene {index} voiceover is too long.")
@@ -195,6 +196,9 @@ def create_script(brief:dict[str,Any],research:dict[str,Any],providers:list[dict
     for provider in sorted(providers,key=lambda p:(order.get(str(p.get("provider_id","")).lower(),9),int(p.get("priority",99)))):
         pid=str(provider.get("provider_id","")).lower()
         if pid not in order:continue
+        if pid=="gemini" and not brief.get("gemini_free_tier_confirmed",False):
+            log("Gemini skipped: owner has not confirmed the API project is on its no-billing free tier.")
+            continue
         try:
             raw,model=call_text_provider(provider,system,prompt)
             try:scenes=validate_scenes(parse_json_payload(raw))
@@ -239,11 +243,28 @@ def make_placeholder_image(prompt:str,destination:Path)->None:
         box=draw.textbbox((0,0),line,font=font);draw.text(((w-(box[2]-box[0]))//2,y),line,font=font,fill=(238,242,255));y+=76
     img.save(destination,quality=92)
 
-def generate_scene_images(scenes:list[dict[str,str]],workdir:Path)->dict[str,dict[str,str]]:
+def cloudflare_image(prompt:str,secrets:dict[str,str],destination:Path)->dict[str,str]|None:
+    account=secrets.get("cloudflare_account_id","")
+    token=secrets.get("cloudflare_api_token","")
+    if not (account and token):return None
+    endpoint="https://api.cloudflare.com/client/v4/accounts/"+quote(account,safe="")+"/ai/run/@cf/black-forest-labs/flux-1-schnell"
+    data=request_json("POST",endpoint,headers={"Authorization":"Bearer "+token,"Content-Type":"application/json"},
+                      json={"prompt":prompt[:1800],"width":1024,"height":1536,"num_steps":4},timeout=(20,180))
+    encoded=(data.get("result") or {}).get("image")
+    if not encoded:raise PipelineError("Cloudflare image model returned no image data.")
+    destination.write_bytes(base64.b64decode(encoded))
+    return {"source":"Cloudflare Workers AI FLUX.1-schnell","source_url":"","license":"Review model and output terms before commercial use"}
+
+def generate_scene_images(scenes:list[dict[str,str]],workdir:Path,secrets:dict[str,str],brief:dict[str,Any])->dict[str,dict[str,str]]:
     records={}
     for scene in scenes:
         if scene["visual_type"]!="image":continue
-        sid=scene["scene_id"];path=workdir/f"{sid}.jpg";record=commons_image(scene["visual_prompt"],path)
+        sid=scene["scene_id"];path=workdir/f"{sid}.jpg";record=None
+        # Cloudflare is opt-in because accounts on paid plans can incur charges beyond the daily free allocation.
+        if brief.get("cloudflare_free_allocation_confirmed") and secrets.get("cloudflare_account_id") and secrets.get("cloudflare_api_token"):
+            try:record=cloudflare_image(scene["visual_prompt"],secrets,path)
+            except Exception as exc:log("Cloudflare image fallback unavailable: "+str(exc)[:150])
+        if not record:record=commons_image(scene["visual_prompt"],path)
         if not record:
             make_placeholder_image(scene["visual_prompt"],path)
             record={"source":"Original app-generated title card","source_url":"","license":"Original graphic"}
@@ -366,6 +387,15 @@ def render_final(scenes:list[dict[str,str]],assets:dict[str,dict[str,str]],audio
     cta_file=workdir/"cta.txt";cta_file.write_text(str(brief.get("cta") or "Like • Share • Follow"),encoding="utf-8")
     filters=["subtitles=filename='"+ffmpeg_path(srt)+"':force_style='FontName=DejaVu Sans,FontSize=24,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=3,Outline=2,Shadow=0,Alignment=2,MarginV=150'"]
     if handle:filters.append("drawtext=textfile='"+ffmpeg_path(handle_file)+"':fontcolor=white:fontsize=28:box=1:boxcolor=black@0.35:boxborderw=10:x=w-tw-40:y=40")
+    scene_cursor=0.0
+    for scene in scenes:
+        duration=float(audio[scene["scene_id"]]["duration_seconds"])
+        keyword=str(scene.get("meme_overlay_keyword","")).strip()
+        if keyword:
+            overlay_file=workdir/(scene["scene_id"]+"_meme.txt")
+            overlay_file.write_text(keyword[:90],encoding="utf-8")
+            filters.append("drawtext=textfile='"+ffmpeg_path(overlay_file)+"':fontcolor=yellow:fontsize=42:box=1:boxcolor=black@0.5:boxborderw=12:x=(w-tw)/2:y=h*0.14:enable='between(t\\,"+f"{scene_cursor:.3f}"+f"\\,{scene_cursor+duration:.3f}"+")'")
+        scene_cursor+=duration
     filters.append("drawtext=textfile='"+ffmpeg_path(cta_file)+"':fontcolor=white:fontsize=46:box=1:boxcolor=black@0.55:boxborderw=20:x=(w-tw)/2:y=h*0.78:enable='gte(t\\,"+f"{max(0.0,cursor-2.5):.3f}"+")'")
     final=workdir/"final.mp4"
     bgm=str(brief.get("licensed_bgm_path") or "")
@@ -375,8 +405,11 @@ def render_final(scenes:list[dict[str,str]],assets:dict[str,dict[str,str]],audio
         run_cmd(["ffmpeg","-y","-i",str(joined_v),"-i",str(joined_a),"-vf",",".join(filters),"-map","0:v:0","-map","1:a:0","-t",f"{cursor:.3f}","-c:v","libx264","-preset","veryfast","-crf","22","-c:a","aac","-b:a","192k","-pix_fmt","yuv420p","-movflags","+faststart",str(final)],timeout=600)
     return final
 
-def upload_cloudinary(path:Path,job_id:str,secrets:dict[str,str])->dict[str,str]|None:
+def upload_cloudinary(path:Path,job_id:str,secrets:dict[str,str],brief:dict[str,Any])->dict[str,str]|None:
     cloud=secrets.get("cloudinary_cloud_name","");key=secrets.get("cloudinary_api_key","");secret=secrets.get("cloudinary_api_secret","")
+    if not brief.get("cloudinary_free_plan_confirmed",False):
+        log("Cloudinary upload skipped until the owner confirms the free plan and 25-credit budget.")
+        return None
     if not (cloud and key and secret):return None
     url=f"https://api.cloudinary.com/v1_1/{quote(cloud,safe='')}/video/upload"
     with path.open("rb") as media:
@@ -401,12 +434,12 @@ def run_job(job:dict[str,Any],credentials:dict[str,Any],token:str)->None:
     try:
         research=research_topic(brief,secrets);log("Stage 1 complete; sources: "+str(len(research["sources"])))
         scenes,ai_meta=create_script(brief,research,providers);log("Stage 2 complete; text provider: "+ai_meta["provider"])
-        images=generate_scene_images(scenes,workdir);log("Stage 3 complete; image scenes: "+str(len(images)))
+        images=generate_scene_images(scenes,workdir,secrets,brief);log("Stage 3 complete; image scenes: "+str(len(images)))
         audio=generate_voiceovers(scenes,workdir,str(brief.get("language") or "Hindi/Hinglish"))
         durations={sid:item["duration_seconds"] for sid,item in audio.items()};log("Stage 4 complete; measured voice tracks: "+str(len(durations)))
         assets=prepare_video_assets(scenes,images,secrets,workdir);log("Stage 5 complete; scene visuals prepared.")
         final=render_final(scenes,assets,audio,brief,workdir)
-        cloud_asset=upload_cloudinary(final,job_id,secrets);preview=cloud_asset.get("secure_url","") if cloud_asset else ""
+        cloud_asset=upload_cloudinary(final,job_id,secrets,brief);preview=cloud_asset.get("secure_url","") if cloud_asset else ""
         result={"job_id":job_id,"title":str(brief.get("title") or brief.get("topic") or "Video draft"),"scenes":scenes,"research":research,"ai":ai_meta,"audio":audio,"scene_assets":assets,"voice_durations_seconds":durations,"total_duration_seconds":round(sum(durations.values()),3),"local_preview_path":str(final.relative_to(ROOT)),"cloudinary":cloud_asset,"rights_review":{"voice_provider_rights_review_required":True,"stock_asset_license_review_required":True,"music_added":bool(brief.get("bgm_license_verified") and brief.get("licensed_bgm_path")),"search_sources_verified":bool(research["sources"]),"automatic_monetization_guarantee":False,"publish_allowed":False},"next_step":"Owner review required. Publishing is disabled until every asset and voice license is verified."}
         bridge_call(token,{"action":"update","job_id":job_id,"status":"awaiting_review","result":result,"preview_url":preview})
         log("Preview ready for human review: "+(preview or str(final)))
