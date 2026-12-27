@@ -57,7 +57,10 @@ grant all on table public.user_api_keys to service_role;
 
   function currentPage() {
     const active = document.querySelector('#premium-ui-shell .nav [data-page].active, #classic-ui-shell .nav [data-page].active');
-    return active?.dataset.page || 'studio';
+    if (active?.dataset.page) return active.dataset.page;
+    const section = document.querySelector('#premium-ui-shell .section.active, #classic-ui-shell .section.active');
+    const pageMap = { 'page-overview':'studio','page-ideas':'studio','page-scripts':'studio','page-production':'studio','page-studio':'studio','page-approval':'review','page-calendar':'review','page-social':'channels','page-vault':'vault','page-connections':'vault','page-settings':'vault','page-account':'vault' };
+    return pageMap[section?.id] || 'studio';
   }
   function pushOverlay(kind) {
     try { history.pushState({ ...(history.state || {}), cmOverlay: kind, contentManagerPage: currentPage() }, '', location.href); } catch (_) {}
