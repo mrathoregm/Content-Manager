@@ -121,7 +121,7 @@
  async function loadVault(){
   serviceRows=[];
   try{
-   const c=dbClient();if(!c||!activeUser())return;
+   const c=dbClient();if(!c||!activeUser()){renderVault();return}
    const {data,error}=await c.from('user_api_keys').select('provider_id,key_type,masked_key,updated_at').order('provider_id');
    if(error)throw error;providerRows=data||[];
   }catch(e){providerRows=[];console.warn('API key registry is not exposed through Data API yet:',e.message||e)}
@@ -192,7 +192,8 @@
   loadState().then(renderStudio).catch(e=>{renderStudio();notify(e.message||'Could not load pipeline')});
   renderVault();loadVault();
  }
- document.addEventListener('cm:user-ready',()=>{loadState().then(renderStudio).catch(()=>{});loadVault()});
+ window.addEventListener('cm:user-ready',()=>{loadState().then(renderStudio).catch(()=>{});loadVault()});
+ const authClient=dbClient();if(authClient?.auth)authClient.auth.onAuthStateChange((event,session)=>{if(session?.user){setTimeout(()=>{loadState().then(renderStudio).catch(()=>{});loadVault()},0)}});
  document.addEventListener('click',e=>{if(e.target.closest('[data-page="vault"]'))loadVault();if(e.target.closest('[data-page="studio"]'))loadState().then(renderStudio).catch(()=>{})});
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
 })();
