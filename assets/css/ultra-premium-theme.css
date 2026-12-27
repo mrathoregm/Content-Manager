@@ -126,3 +126,7 @@ body.premium-active {
   #premium-ui-shell .main { touch-action: pan-y; }
   #quick-hold-menu { bottom: calc(76px + env(safe-area-inset-bottom)); }
 }
+
+#premium-ui-shell .category-grid { justify-content: flex-start; }
+#premium-ui-shell .category-grid .category-card { flex: 0 0 min(240px, 78vw); scroll-snap-align: start; }
+#premium-ui-shell .cm-step-index button { flex: 0 0 auto; }
