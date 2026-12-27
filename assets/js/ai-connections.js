@@ -41,6 +41,11 @@
   #cmConnections .connProviderRow small{display:block;font-size:9px;color:#94a2bf;margin-top:4px;overflow-wrap:anywhere}
   #cmConnections .connDelete{border:1px solid #ff9c7844;border-radius:9px;background:#ff9c7810;color:#ffc2a8;padding:7px 9px;font-size:9px}
   #cmConnections .connEmpty{font-size:10px;color:#91a0be;padding:12px;border:1px dashed #ffffff20;border-radius:10px}
+  #cmConnections .connCapabilities{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:14px 0}
+  #cmConnections .connCapabilities>div{padding:12px;border:1px solid #ffffff14;border-radius:12px;background:#ffffff05}
+  #cmConnections .connCapabilities b{display:block;font-size:10px;margin-bottom:6px;color:#e8edff}
+  #cmConnections .connCapabilities small{display:block;color:#91a0be;font-size:9px;line-height:1.55;margin-top:4px}
+  @media(max-width:520px){#cmConnections .connCapabilities{grid-template-columns:1fr}}
   @media(max-width:520px){#cmConnections .connFormGrid{grid-template-columns:1fr}#cmConnections .connFormGrid .wide{grid-column:auto}}
   `;
   const $ = id => document.getElementById(id);
@@ -91,6 +96,12 @@
         <div class="connCard" id="cmServiceConnections">
           <div class="connTop"><div><h3>Connect Other AI Services</h3><div class="connMeta">Image · Video · Voice · Research</div></div><span class="connStatus">Secure credentials</span></div>
           <p class="connNote">Add credentials for optional generation and research services. Keys are stored in Supabase Vault and are never exposed in browser storage. Saving a key does not run a generation request.</p>
+          <div class="connCapabilities">
+            <div><b>Image generation</b><small>Cloudflare FLUX.1-schnell · Active worker option</small><small>Pollinations · Credential slot added; automatic adapter pending</small></div>
+            <div><b>Video generation</b><small>Hugging Face LTX Video Fast · Current embed/manual workflow</small><small>Automatic API generation adapter pending</small></div>
+            <div><b>Voice generation</b><small>Puter TTS · OpenAI, ElevenLabs and AWS Polly options in Voiceover Studio</small><small>Azure Speech · Worker fallback · Edge TTS / gTTS need no key</small><small>Kokoro WASM · Integration pending</small></div>
+            <div><b>Web research</b><small>Tavily and Serper · Optional API credentials</small><small>Keyless research fallback remains available</small></div>
+          </div>
           <div class="connFormGrid">
             ${SERVICE_SECRETS.map(item=>'<label>'+escapeHtml(item[1])+'<input class="connInput" id="cmSecret-'+item[0]+'" type="'+item[2]+'" autocomplete="off" placeholder="'+(item[2]==='password'?'Paste key here':'Enter value')+'"><small class="connOptional">'+escapeHtml(item[3])+'</small><button class="btn secondary" type="button" data-save-service="'+item[0]+'">Save securely</button></label>').join('')}
           </div>
