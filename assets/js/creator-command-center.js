@@ -6,11 +6,11 @@
  const activeUser=()=>{try{return typeof user!=='undefined'?user:window.user||null}catch(_){return window.user||null}};
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const STEPS=[
-  {title:'Idea & Trend Search',short:'Trend Search',action:'trend_research',color:'#06B6D4',hint:'Topic, angle and sources'},
-  {title:'Script & Captions',short:'Script',action:'script',color:'#F43F5E',hint:'Hook, narration and tags'},
-  {title:'Video & Image Prompts',short:'Visuals',action:'production_pack',color:'#8B5CF6',hint:'Scene-by-scene prompts'},
-  {title:'Audio, Voice & Meme Cues',short:'Audio',action:'meme_audio_research',color:'#F59E0B',hint:'Voice, music and timing'},
-  {title:'Safety & Final Pack',short:'Final Pack',action:'quality_check',color:'#10B981',hint:'Copyright and final checks'}
+  {title:'Trend Search & Topic Discovery',short:'Trend Search',action:'trend_research',color:'#06B6D4',hint:'Current topics, sources and audience signals'},
+  {title:'Script · Edit & Preview',short:'Script',action:'script',color:'#F43F5E',hint:'Review, edit and approve before media work'},
+  {title:'Visuals & Photo Generation',short:'Visuals',action:'production_pack',color:'#8B5CF6',hint:'Storyboard, scene prompts and image direction'},
+  {title:'Audio & Voice Generation',short:'Audio',action:'meme_audio_research',color:'#F59E0B',hint:'Voice, music and sound cues · prepared alongside visuals'},
+  {title:'Safety Review & Final Pack',short:'Final Pack',action:'quality_check',color:'#10B981',hint:'Quality, rights, safety and final production checklist'}
  ];
  const empty=()=>({topic:'',active:0,auto:false,steps:STEPS.map(()=>({status:'idle',output:'',edit:false,refine:'',approvedAt:null,updatedAt:null}))});
  let state=empty(),saving=false,running=false,providerRows=[],serviceRows=[];
@@ -58,12 +58,12 @@
   const active=state.steps[state.active]||state.steps[0],meta=STEPS[state.active];
   root.innerHTML=`
    <div class="cm-shell-card">
-    <div class="cm-toolbar"><input id="cmPipelineTopic" placeholder="Enter your video idea or topic..." value="${esc(state.topic)}"><span class="cm-tag">${state.steps.filter(x=>x.status==='done').length}/5 Done</span></div>
+    <div class="cm-topic-panel"><div class="cm-topic-copy"><div class="eyebrow">OPTIONAL CREATOR INPUT</div><b>What would you like to create?</b><small>Leave this empty and AI will discover a relevant topic. Add your own idea whenever you want.</small></div><div class="cm-topic-field"><span aria-hidden="true">✦</span><input id="cmPipelineTopic" aria-label="Optional video idea or topic" placeholder="Optional — type your video idea or topic…" value="${esc(state.topic)}"></div><div class="cm-topic-meta"><span>Manual topic is optional</span><span class="cm-tag">${state.steps.filter(x=>x.status==='done').length}/5 Approved</span></div></div>
     <div class="cm-step-index" style="margin-top:14px">${STEPS.map((s,i)=>`<button type="button" data-step-index="${i}" class="${i===state.active?'active':''}" style="--step:${s.color}"><b>0${i+1} · ${s.short}</b><small>${statusLabel(state.steps[i])}</small></button>`).join('')}</div>
    </div>
    <article class="cm-step-card" style="--step:${meta.color}">
     <div class="cm-step-top"><div><div class="eyebrow">STEP 0${state.active+1} / 05</div><h2>${meta.title}</h2><div class="muted" style="font-size:10px;margin-top:5px">${meta.hint}</div></div><span class="cm-step-status">${statusLabel(active)}</span></div>
-    <details class="cm-step-output" open><summary>Generated Output</summary><pre>${esc(active.output||'No output yet. Run this step to generate its result.')}</pre></details>
+    <details class="cm-step-output" open><summary>${state.active===1?'Script Preview · review before approval':'Generated Output'}</summary><pre>${esc(active.output||'No output yet. Run this step to generate its result.')}</pre></details>${state.active===1?'<div class="cm-review-note"><b>Review gate</b><span>Edit the script above, preview the complete wording, then choose Approve & Next. Visuals and audio will not start before this approval.</span></div>':''}${state.active===4?'<div class="cm-review-note"><b>What is the Final Pack?</b><span>A production handoff: approved script, visual plan, audio cues, quality findings, rights checks and the remaining steps before a private video preview. It does not publish anything.</span></div>':''}
     <div class="cm-step-actions">
      <div class="cm-control"><div class="cm-control-head"><span>✎ Manual Edit</span><button class="miniBtn" id="cmToggleEdit">${active.edit?'Close':'Edit'}</button></div>${active.edit?`<textarea id="cmManualText">${esc(active.output)}</textarea><button class="btn secondary" id="cmSaveEdit">Save</button>`:''}</div>
      <div class="cm-control"><div class="cm-control-head"><span>✦ AI Refine</span><span class="cm-tag">This step only</span></div><input id="cmRefineInput" placeholder="Tell AI what to change in this step..." value="${esc(active.refine||'')}"><button class="btn secondary" id="cmRefine">Update Step</button></div>
@@ -107,22 +107,36 @@
  }
  async function runStep(index,refine=''){
   if(running)return;const step=state.steps[index],meta=STEPS[index];
-  if(!state.topic.trim()){notify('Enter a topic first');return}
+  const topicBrief=state.topic.trim()||'No manual topic was supplied. Discover a current, relevant topic for a Hindi/Hinglish creator and Indian audience; choose a focused original angle and clearly identify the sources used.';
   if(index>0&&state.steps.slice(0,index).some(previous=>previous.status!=='done')){notify('Approve previous steps first');return}
   running=true;step.status='running';renderStudio();
   try{
-   const context='CREATOR TOPIC: '+state.topic+'\nCURRENT STEP: '+meta.title+'\n'+(refine?'USER REFINEMENT: '+refine+'\n':'')+'Use prior approved outputs only as context; do not regenerate earlier steps.\nPRIOR APPROVED OUTPUTS:\n'+state.steps.slice(0,index).map((s,i)=>'STEP '+(i+1)+': '+String(s.output||'').slice(0,5000)).join('\n\n');
-   if(index===3){
+   const context='CREATOR TOPIC: '+topicBrief+'\nCURRENT STEP: '+meta.title+'\n'+(refine?'USER REFINEMENT: '+refine+'\n':'')+'Use prior approved outputs only as context; do not regenerate earlier steps.\nPRIOR APPROVED OUTPUTS:\n'+state.steps.slice(0,index).map((s,i)=>'STEP '+(i+1)+': '+String(s.output||'').slice(0,5000)).join('\n\n');
+   if(index===2){
+    const audioStep=state.steps[3];
+    audioStep.status='running';renderStudio();
+    const [visuals,audio]=await Promise.all([
+     executeAI('production_pack',context+'\nFOCUS ONLY ON VISUALS: create a scene-by-scene storyboard, original image-generation prompts, visual references, shot types, transitions and safe asset direction. Do not rewrite the approved spoken script.'),
+     executeAI('meme_audio_research',context+'\nFOCUS ONLY ON AUDIO: prepare voice direction, music mood, sound effects, meme cues, timing and rights/source notes. Do not rewrite the approved spoken script.')
+    ]);
+    step.output='VISUAL STORYBOARD & IMAGE PROMPTS\n'+visuals;
+    audioStep.output='VOICE, MUSIC & SOUND PLAN\n'+audio;
+    const stageStatus=state.auto?'done':'review';
+    audioStep.status=stageStatus;audioStep.approvedAt=state.auto?new Date().toISOString():null;audioStep.updatedAt=new Date().toISOString();
+    markDownstreamStale(3);
+   }else if(index===3){
     const voice=await executeAI('production_pack',context+'\nFOCUS ONLY ON THIS STEP: extract voiceover delivery text from the approved script, music and sound cues, timing, ducking, and edit-ready audio notes. Do not rewrite the script or regenerate visual prompts.');
     const memes=await executeAI('meme_audio_research',context+'\nFOCUS ONLY ON AUDIO AND MEME CUES: provide current meme/sound suggestions, exact insertion timestamps, rights status, and source links where available.');
     step.output='VOICE & AUDIO\n'+voice+'\n\nMEME CUES\n'+memes;
    }else if(index===4){
-    const quality=await executeAI('quality_check',context+'\nReview the current complete content pack for factual, platform and safety issues. Return a clear verdict and fixes.');
-    const rights=await executeAI('copyright_review',context+'\nCheck copyright and reuse risk for the current content pack. Do not invent licenses or claim verification without evidence.');
+    const [quality,rights]=await Promise.all([
+     executeAI('quality_check',context+'\nReview the complete content pack for factual, platform and safety issues. Return a clear verdict and fixes.'),
+     executeAI('copyright_review',context+'\nCheck copyright and reuse risk for the complete content pack. Do not invent licenses or claim verification without evidence.')
+    ]);
     const finalPack=state.steps.slice(0,4).map((item,i)=>'STEP 0'+(i+1)+' · '+STEPS[i].title+'\n'+(item.output||'Missing output')).join('\n\n');
     step.output='FINAL ASSEMBLY PACK\n'+finalPack+'\n\nQUALITY REVIEW\n'+quality+'\n\nCOPYRIGHT REVIEW\n'+rights;
    }else step.output=await executeAI(meta.action,context);
-   step.status=state.auto?'done':'review';step.approvedAt=state.auto?new Date().toISOString():null;step.updatedAt=new Date().toISOString();step.refine='';markDownstreamStale(index);
+   step.status=state.auto?'done':'review';step.approvedAt=state.auto?new Date().toISOString():null;step.updatedAt=new Date().toISOString();step.refine='';markDownstreamStale(index===2?3:index);
    await persistState();
   }catch(error){step.status='error';await persistState().catch(()=>{});notify(error.message||'Step failed');}
   finally{running=false;renderStudio()}
@@ -138,7 +152,7 @@
   }
   state.auto=false;await persistState();renderStudio();
  }
- async function runAll(){if(running)return;if(!state.topic.trim()){notify('Enter a topic first');return}state.auto=true;renderStudio();for(let i=0;i<5&&state.auto;i++){if(state.steps[i].status==='done')continue;state.active=i;renderStudio();await runStep(i,'');if(state.steps[i].status==='error'){state.auto=false;break}}state.auto=false;await persistState();renderStudio()}
+ async function runAll(){if(running)return;state.auto=true;renderStudio();for(let i=0;i<5&&state.auto;i++){if(state.steps[i].status==='done')continue;state.active=i;renderStudio();await runStep(i,'');if(state.steps[i].status==='error'){state.auto=false;break}}state.auto=false;await persistState();renderStudio()}
  async function invoke(fn,body){const c=dbClient(),u=activeUser();if(!c||!u)throw new Error('Sign in first');const {data,error}=await c.functions.invoke(fn,{body});if(error)throw error;if(data?.error)throw new Error(data.error);return data}
  async function loadVault(){
   serviceRows=[];
