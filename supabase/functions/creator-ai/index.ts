@@ -95,6 +95,10 @@ async function runTrendResearchInBackground(args: {
     const feedText = sources.length
       ? "CURRENT TOPIC-SPECIFIC WEB SEARCH AND NEWS RESULTS. Treat snippets as evidence to inspect, not unquestionable facts; cite URLs and dates. These results do not prove social-platform rankings:\\n" + sources.map((item) => "- [" + item.source_type + "] " + item.title + " | " + item.url + " | " + (item.published || "date not supplied") + (item.content ? " | " + item.content : "")).join("\\n")
       : "No sufficiently relevant web/news items were found for this exact topic. Say evidence is limited; do not replace it with unrelated trends or invented sources.";
+    const prompt = "You are the research agent inside Content Manager — Video Manager. This request originated from: " + siteContext +
+      ". Creator profile: " + (niche || "Hindi video creator for Indian audience") +
+      ". Platforms: " + platforms + ". Language: Hindi. Topic: " + JSON.stringify(topic) +
+      ". Use supplied current web/news evidence only as source leads; distinguish verified facts from interpretation and original creative ideas. Do not invent trends, views, rankings or citations. Return current relevant signals, creator relevance, five original video ideas, fact-check/copyright risks and source links.\\n\\n" + feedText;
     const generated = await generateWithProviderChain({
       systemInstruction: "You are the research agent inside Content Manager. Write clear natural Hindi. Use only supplied source leads; distinguish verified facts, interpretation and original ideas. Never invent sources or claim social virality without evidence.",
       prompt,
@@ -287,12 +291,22 @@ Deno.serve(async (req: Request) => {
     }
   }
 
+  const systemInstruction = "You are a careful, practical video-production agent for an Indian creator. Never claim to have rendered a video file, published content, or verified a live metric unless you actually did. Prefer original, monetization-conscious work. Do not invent facts, sources, licenses or capabilities.";
+  const generationPrompt = "SITE CONTEXT: " + siteContext + ". You are an AI agent operating inside this exact Video Manager section, not a generic chatbot. Follow the section purpose. " +
+    "CREATOR PROFILE: " + (niche || "Hindi video creator focused on original, audience-first video content") + ". LANGUAGE: Hindi. PLATFORMS: " + platforms + ". USER TOPIC: " + topic +
+    ". Treat even a one-word topic as valid, infer only a narrow relevant angle, and never pad the answer with unrelated trends. When current facts, trends, examples, platform rules or references matter, use supplied web research leads and prefer official/recent sources. Never invent dates, rankings, metrics or source links. Clearly separate verified facts from creative suggestions. " +
+    instructions[action] + (externalResearch ? "\\n\\nCURRENT RESEARCH LEADS (filter strictly for relevance; not proof of platform virality):\\n" + externalResearch : "");
+  const generationConfig:Record<string,unknown> = {
+    temperature: action === "quality_check" ? 0.2 : 0.75,
+    maxOutputTokens: action === "trend_research" ? 2600 : action === "ideas" ? 3000 : action === "series_plan" ? 7500 : action === "production_pack" ? 6500 : 5000,
+    ...(["ideas","quality_check"].includes(action) ? { responseMimeType: "application/json" } : {}),
+  };
   let generated:any;
   try {
     generated = await generateWithProviderChain({
-    systemInstruction: String((requestBody.system_instruction as any)?.parts?.[0]?.text || "You are a careful video-production agent. Return useful original work in Hindi."),
-    prompt: String((requestBody.contents as any[])?.[0]?.parts?.[0]?.text || ""),
-    generationConfig: requestBody.generationConfig as Record<string, unknown>,
+    systemInstruction,
+    prompt: generationPrompt,
+    generationConfig,
     validate: (candidate) => validateVideoAgentOutput(action,candidate),
     excludeProviders: Array.isArray(body.exclude_providers) ? body.exclude_providers.map(String).slice(0,12) : [],
   });
