@@ -263,10 +263,43 @@ Deno.serve(async (req: Request) => {
       const publishedAt = Date.parse(item.published);
       return relevant && (!Number.isFinite(publishedAt) || publishedAt >= freshCutoff);
     }).slice(0, 10);
-    researchSources = relevantItems.map((item) => ({ title: item.title, url: item.url, published: item.published }));
-    externalResearch = researchSources.length
-      ? "TOPIC-SPECIFIC CURRENT WEB/NEWS RESULTS (Google News RSS article links; relevance-filtered; not proof of platform virality):\n" + researchSources.map((item) => "- " + item.title + " | " + item.url + " | " + (item.published || "date not supplied")).join("\n")
-      : "No sufficiently relevant recent web/news items were found for this exact topic and site section. Say so clearly; do not substitute unrelated trending headlines or invent sources.";
+    const rssResearchSources = relevantItems.map((item) => ({ title: item.title, url: item.url, published: item.published, content: "", source_type: "news_rss" }));
+    let tavilyResearchSources: Array<{title:string;url:string;published?:string;content:string;source_type:string}> = [];
+    let tavilyResearchText = "";
+    // Reuse the earlier Scout research during a full workflow to avoid duplicate searches.
+    if (!/trend_research:/i.test(topic)) {
+      try {
+        const tavilyHeaders: Record<string,string> = { "Content-Type": "application/json" };
+        const tavilyKey = Deno.env.get("TAVILY_API_KEY");
+        if (tavilyKey) tavilyHeaders["Authorization"] = "Bearer " + tavilyKey;
+        else tavilyHeaders["X-Tavily-Access-Mode"] = "keyless";
+        const tavilyResponse = await fetch("https://api.tavily.com/search", {
+          method: "POST",
+          headers: tavilyHeaders,
+          body: JSON.stringify({ query, search_depth: "basic", topic: "general", max_results: 6, include_answer: false, include_raw_content: false }),
+          signal: AbortSignal.timeout(12000),
+        });
+        const tavilyData = await tavilyResponse.json().catch(() => ({}));
+        if (tavilyResponse.ok && Array.isArray(tavilyData.results)) {
+          tavilyResearchSources = tavilyData.results
+            .filter((item:any) => item && typeof item.title === "string" && typeof item.url === "string")
+            .map((item:any) => ({ title:item.title, url:item.url, published:item.published_date||"", content:String(item.content||"").slice(0,700), source_type:"web_search" }))
+            .slice(0,6);
+          tavilyResearchText = tavilyResearchSources.length
+            ? "GENERAL WEB SEARCH RESULTS (Tavily; use as source leads, verify claims and cite exact URLs):\\n" + tavilyResearchSources.map(item => "- " + item.title + " | " + item.url + " | " + (item.published||"date not supplied") + " | " + item.content).join("\\n")
+            : "";
+        } else {
+          console.warn("Tavily research search unavailable; retaining RSS context:", tavilyData?.detail || tavilyData?.message || tavilyResponse.status);
+        }
+      } catch (error) { console.warn("Tavily research search failed; retaining RSS context:", String(error)); }
+    }
+    const allResearchSources = [...tavilyResearchSources, ...rssResearchSources].filter((item,index,all) => all.findIndex(other => other.url === item.url) === index);
+    researchSources = allResearchSources.map((item) => ({ title: item.title, url: item.url, published: item.published }));
+    const rssResearchText = rssResearchSources.length
+      ? "TOPIC-SPECIFIC CURRENT NEWS RESULTS (Google News RSS; not proof of platform virality):\\n" + rssResearchSources.map((item) => "- " + item.title + " | " + item.url + " | " + (item.published || "date not supplied")).join("\\n")
+      : "";
+    externalResearch = [tavilyResearchText, rssResearchText].filter(Boolean).join("\\n\\n") ||
+      "No sufficiently relevant web/news items were found for this exact topic and site section. Say so clearly; do not substitute unrelated trending headlines or invent sources.";
     if (action === "meme_audio_research" || action === "production_pack") {
       try {
         const commonsUrl = "https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=" + encodeURIComponent(topic || "home video") + "&gsrnamespace=6&gsrlimit=8&prop=imageinfo&iiprop=url%7Cextmetadata&iiurlwidth=640&format=json";
