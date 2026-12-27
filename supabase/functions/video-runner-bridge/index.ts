@@ -45,7 +45,7 @@ Deno.serve(async(req:Request)=>{
    if(!/^[0-9a-f-]{36}$/i.test(id))return json({error:"Invalid job_id."},400);
    const rows=await fetch(base+"/rest/v1/video_pipeline_jobs?id=eq."+encodeURIComponent(id)+"&select=owner_id,brief&limit=1",{headers:{apikey:key,Authorization:"Bearer "+key},signal:AbortSignal.timeout(10000)}).then(r=>r.json());
    const job=Array.isArray(rows)?rows[0]:null;if(!job)return json({error:"Job not found."},404);
-   if(path!==String(job.brief?.licensed_bgm_path||"")||!path.startsWith(String(job.owner_id)+"/bgm/")||! /\\.(mp3|wav|m4a|aac|ogg|webm)$/i.test(path))return json({error:"BGM path is not authorized for this job."},403);
+   if(path!==String(job.brief?.licensed_bgm_path||"")||!path.startsWith(String(job.owner_id)+"/bgm/")||! /\.(mp3|wav|m4a|aac|ogg|webm)$/i.test(path))return json({error:"BGM path is not authorized for this job."},403);
    const signed=await fetch(base+"/storage/v1/object/sign/video-pipeline-assets/"+path,{method:"POST",headers:{apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify({expiresIn:900}),signal:AbortSignal.timeout(15000)});
    const data=await signed.json().catch(()=>({}));if(!signed.ok)throw new Error("Could not sign owner BGM download.");
    const value=String(data.signedURL||data.signedUrl||"");const downloadUrl=value.startsWith("http")?value:base+"/storage/v1"+(value.startsWith("/")?value:"/"+value);
