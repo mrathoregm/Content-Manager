@@ -13,9 +13,16 @@ inputs, GitHub run metadata, or source code.
    original title-card fallback).
 4. Voiceover generation: Microsoft Edge TTS (primary), Azure Speech F0 (optional secure key/region fallback), then gTTS; ffprobe measures each scene duration.
 5. Stock footage (Pexels/Pixabay if configured; otherwise animate a still).
-6. FFmpeg render, captions, CTA, handle watermark, optional Cloudinary preview.
+6. Guardian review before media work: PASS proceeds; REVISE permits one correction and one second review; AVOID, malformed reports or failed review stop media generation and hold a private draft for owner review.
+7. FFmpeg render, captions, CTA, handle watermark, optional Cloudinary preview.
 
 Audio is completed and measured before any Stage 5 video clip is rendered.
+
+## Guardian and approval gate
+
+- Guardian checks source support, originality, copyright/reused-content risk, privacy, safety, advertiser suitability, platform-policy risk, language, story coherence and pacing before image, voice or video work.
+- A single bounded revision is allowed, followed by one second Guardian review. Any result other than PASS is held for owner review; media-generation stages are skipped.
+- Guardian reports and provider/model metadata are saved with the private job result. This is a risk screen, not a legal opinion or monetization guarantee.
 
 ## Security
 

@@ -210,6 +210,80 @@ def create_script(brief:dict[str,Any],research:dict[str,Any],providers:list[dict
             failures.append(pid+": "+str(exc)[:200]);log("Text provider fallback: "+pid+" failed.")
     raise PipelineError("All configured text providers failed: "+" | ".join(failures))
 
+
+# GUARDIAN GATE: review before media work so weak/risky scripts do not consume media quota.
+def validate_guardian_report(value:Any)->dict[str,Any]:
+    if not isinstance(value,dict):raise PipelineError("Guardian response must be a JSON object.")
+    verdict=str(value.get("verdict","")).strip().upper()
+    if verdict not in ("PASS","REVISE","AVOID"):raise PipelineError("Guardian verdict must be PASS, REVISE, or AVOID.")
+    issues=value.get("issues",[])
+    if not isinstance(issues,list):raise PipelineError("Guardian issues must be an array.")
+    return {"verdict":verdict,"summary":str(value.get("summary","")).strip()[:1600],
+            "issues":[str(x).strip()[:500] for x in issues[:12] if str(x).strip()],
+            "revised_scenes":value.get("revised_scenes")}
+
+def guardian_review_once(scenes:list[dict[str,str]],research:dict[str,Any],brief:dict[str,Any],
+                         providers:list[dict[str,Any]],revision_notes:list[str]|None=None)->tuple[dict[str,Any],dict[str,str]]:
+    system=("You are Guardian, a strict independent reviewer for short-form video drafts. "
+            "Check factual support against supplied research, originality, copyright/reused-content risk, "
+            "privacy, safety, advertiser suitability, platform policy risk, language, hook, story coherence, "
+            "pacing, captionability and whether visuals can be legally sourced. Never claim legal certainty. "
+            "Return JSON only: verdict PASS, REVISE, or AVOID; summary; issues array; revised_scenes array or null. "
+            "Use AVOID for clearly unsafe, copied, deceptive, or unfixable rights problems. Use REVISE for fixable "
+            "problems and provide a complete corrected revised_scenes array with all required scene fields. "
+            "Use PASS only when no blocking issue remains. Never invent evidence or claim monetization is guaranteed.")
+    prompt=json.dumps({"brief":brief,"research":research,"scenes":scenes,
+        "revision_notes":revision_notes or [],
+        "required_scene_fields":["scene_id","voiceover_text","visual_type","visual_prompt","meme_overlay_keyword","bgm_mood"],
+        "rules":["Treat missing/weak sources as uncertainty, not proof.","Do not approve copyrighted lyrics, dialogue, famous meme assets, or unlicensed music.",
+                 "Do not approve unsupported factual claims.","Do not guarantee reach or monetization.","Keep language natural for the requested audience."]},
+        ensure_ascii=False)
+    order={"groq":1,"openrouter":2,"gemini":3}
+    failures=[]
+    for provider in sorted(providers,key=lambda p:(order.get(str(p.get("provider_id","")).lower(),9),int(p.get("priority",99)))):
+        pid=str(provider.get("provider_id","")).lower()
+        if pid not in order:continue
+        if pid=="gemini" and not brief.get("gemini_free_tier_confirmed",False):continue
+        try:
+            raw,model=call_text_provider(provider,system,prompt)
+            report=validate_guardian_report(parse_json_payload(raw))
+            return report,{"provider":pid,"model":model}
+        except Exception as exc:
+            failures.append(pid+": "+str(exc)[:180])
+            log("Guardian provider fallback: "+pid+" failed.")
+    raise PipelineError("Guardian could not complete a valid review: "+" | ".join(failures))
+
+def guardian_gate(scenes:list[dict[str,str]],research:dict[str,Any],brief:dict[str,Any],
+                  providers:list[dict[str,Any]])->tuple[list[dict[str,str]],dict[str,Any]]:
+    try:
+        report,meta=guardian_review_once(scenes,research,brief,providers)
+    except Exception as exc:
+        return scenes,{"verdict":"REVIEW_REQUIRED","summary":"Automated Guardian review could not be completed.",
+                       "issues":[str(exc)[:700]],"revisions":0,"provider":None}
+    audit={"verdict":report["verdict"],"summary":report["summary"],"issues":report["issues"],
+           "provider":meta,"revisions":0}
+    if report["verdict"]=="PASS":return scenes,audit
+    if report["verdict"]=="AVOID":
+        audit["production_blocked"]=True
+        return scenes,audit
+    try:
+        revised=validate_scenes(report.get("revised_scenes"))
+        audit["revisions"]=1
+        second,second_meta=guardian_review_once(revised,research,brief,providers,report["issues"])
+        audit["second_review"]={"verdict":second["verdict"],"summary":second["summary"],
+                                "issues":second["issues"],"provider":second_meta}
+        audit["verdict"]=second["verdict"]
+        audit["summary"]=second["summary"]
+        audit["issues"]=second["issues"]
+        if second["verdict"]=="PASS":return revised,audit
+        audit["production_blocked"]=True
+        return revised,audit
+    except Exception as exc:
+        audit["verdict"]="REVIEW_REQUIRED"
+        audit["issues"]=(audit["issues"]+[str(exc)[:500]])[:12]
+        audit["production_blocked"]=True
+        return scenes,audit
+
 # STAGE 3: images only for image scenes. Commons is the no-key, rights-aware fallback.
 def commons_image(query:str,destination:Path)->dict[str,str]|None:
     params={"action":"query","format":"json","generator":"search","gsrsearch":"filetype:bitmap "+query,"gsrnamespace":6,"gsrlimit":8,"prop":"imageinfo","iiprop":"url|extmetadata","iiurlwidth":1200}
@@ -491,13 +565,23 @@ def run_job(job:dict[str,Any],credentials:dict[str,Any],token:str)->None:
     try:
         research=research_topic(brief,secrets);log("Stage 1 complete; sources: "+str(len(research["sources"])))
         scenes,ai_meta=create_script(brief,research,providers);log("Stage 2 complete; text provider: "+ai_meta["provider"])
+        scenes,guardian=guardian_gate(scenes,research,brief,providers)
+        log("Guardian gate: "+guardian["verdict"])
+        if guardian["verdict"]!="PASS":
+            held={"job_id":job_id,"title":str(brief.get("title") or brief.get("topic") or "Video draft"),
+                  "scenes":scenes,"research":research,"ai":ai_meta,"guardian":guardian,
+                  "production_blocked":True,"rights_review":{"automatic_monetization_guarantee":False},
+                  "next_step":"Guardian did not PASS. Review the report and revise the private draft before media generation."}
+            bridge_call(token,{"action":"update","job_id":job_id,"status":"awaiting_review","result":held,"preview_url":""})
+            log("Media stages skipped: Guardian requires owner review.")
+            return
         images=generate_scene_images(scenes,workdir,secrets,brief);log("Stage 3 complete; image scenes: "+str(len(images)))
         audio=generate_voiceovers(scenes,workdir,str(brief.get("language") or "Hindi/Hinglish"),secrets)
         durations={sid:item["duration_seconds"] for sid,item in audio.items()};log("Stage 4 complete; measured voice tracks: "+str(len(durations)))
         assets=prepare_video_assets(scenes,images,secrets,workdir);log("Stage 5 complete; scene visuals prepared.")
         final=render_final(scenes,assets,audio,brief,workdir)
         cloud_asset=upload_cloudinary(final,job_id,secrets,brief);preview=cloud_asset.get("secure_url","") if cloud_asset else ""
-        result={"job_id":job_id,"title":str(brief.get("title") or brief.get("topic") or "Video draft"),"scenes":scenes,"research":research,"ai":ai_meta,"audio":audio,"scene_assets":assets,"voice_durations_seconds":durations,"total_duration_seconds":round(sum(durations.values()),3),"local_preview_path":str(final.relative_to(ROOT)),"cloudinary":cloud_asset,"rights_review":{"voice_provider_rights_review_required":True,"stock_asset_license_review_required":True,"music_added":bool(brief.get("bgm_license_verified") and brief.get("licensed_bgm_path")),"search_sources_verified":bool(research["sources"]),"automatic_monetization_guarantee":False,"publish_allowed":False},"next_step":"Owner review required. Publishing is disabled until every asset and voice license is verified."}
+        result={"job_id":job_id,"title":str(brief.get("title") or brief.get("topic") or "Video draft"),"scenes":scenes,"research":research,"ai":ai_meta,"audio":audio,"scene_assets":assets,"voice_durations_seconds":durations,"total_duration_seconds":round(sum(durations.values()),3),"local_preview_path":str(final.relative_to(ROOT)),"cloudinary":cloud_asset,"guardian":guardian,"rights_review":{"voice_provider_rights_review_required":True,"stock_asset_license_review_required":True,"music_added":bool(brief.get("bgm_license_verified") and brief.get("licensed_bgm_path")),"search_sources_verified":bool(research["sources"]),"automatic_monetization_guarantee":False,"publish_allowed":False},"next_step":"Owner review required. Publishing is disabled until every asset and voice license is verified."}
         bridge_call(token,{"action":"update","job_id":job_id,"status":"awaiting_review","result":result,"preview_url":preview})
         log("Preview ready for human review: "+(preview or str(final)))
     except Exception as exc:
