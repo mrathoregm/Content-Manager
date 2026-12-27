@@ -19,7 +19,7 @@ Deno.serve(async(req:Request)=>{
  if(!ownerId)return json({error:"Could not verify account owner."},401);
  let body:Record<string,unknown>={};try{body=await req.json();}catch{return json({error:"Invalid JSON body."},400);}
  const action=String(body.action||"list"),name=String(body.secret_name||"").toLowerCase();
- if((action==="save"||action==="delete")&&!allowed.has(name))return json({error:"Unsupported service key."},400);
+ if((action==="save"||action==="delete"||action==="test")&&!allowed.has(name))return json({error:"Unsupported service key."},400);
  const rpc=async(fn:string,args:Record<string,unknown>)=>{
   const response=await fetch(base+"/rest/v1/rpc/"+fn,{method:"POST",headers:{apikey:serviceKey,Authorization:"Bearer "+serviceKey,"Content-Type":"application/json"},body:JSON.stringify(args),signal:AbortSignal.timeout(15000)});
   const data=await response.json().catch(()=>({}));
@@ -27,6 +27,41 @@ Deno.serve(async(req:Request)=>{
   return data;
  };
  try{
+  if(action==="test"){
+   const value=String(body.secret_value||"").trim();
+   if(value.length<2||value.length>4096)return json({error:"Key length is invalid."},400);
+   let response:Response|undefined;
+   if(name==="huggingface_token"){
+    response=await fetch("https://huggingface.co/api/whoami-v2",{headers:{Authorization:"Bearer "+value},signal:AbortSignal.timeout(12000)});
+   }else if(name==="azure_speech_key"){
+    const region=String(body.region||"").trim().toLowerCase();
+    if(!/^[a-z0-9-]{2,40}$/.test(region))return json({error:"Enter a valid Azure Speech region."},400);
+    response=await fetch("https://"+region+".api.cognitive.microsoft.com/sts/v1.0/issueToken",{method:"POST",headers:{"Ocp-Apim-Subscription-Key":value},signal:AbortSignal.timeout(12000)});
+   }else if(name==="cloudflare_api_token"){
+    const account=String(body.account_id||"").trim();
+    if(!/^[a-f0-9]{32}$/i.test(account))return json({error:"Enter a valid Cloudflare Account ID."},400);
+    response=await fetch("https://api.cloudflare.com/client/v4/accounts/"+account+"/tokens/verify",{headers:{Authorization:"Bearer "+value},signal:AbortSignal.timeout(12000)});
+   }else if(name==="pexels_api_key"){
+    response=await fetch("https://api.pexels.com/videos/popular?per_page=1",{headers:{Authorization:value},signal:AbortSignal.timeout(12000)});
+   }else if(name==="pixabay_api_key"){
+    response=await fetch("https://pixabay.com/api/?key="+encodeURIComponent(value)+"&q=creator&per_page=3",{signal:AbortSignal.timeout(12000)});
+   }else if(name==="tavily_api_key"){
+    response=await fetch("https://api.tavily.com/search",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({api_key:value,query:"connection test",max_results:1,search_depth:"basic"}),signal:AbortSignal.timeout(15000)});
+   }else if(name==="serper_api_key"){
+    response=await fetch("https://google.serper.dev/search",{method:"POST",headers:{"Content-Type":"application/json","X-API-KEY":value},body:JSON.stringify({q:"connection test",num:1}),signal:AbortSignal.timeout(15000)});
+   }else if(name==="cloudinary_api_key"||name==="cloudinary_api_secret"){
+    const cloud=String(body.cloud_name||"").trim(),apiKey=name==="cloudinary_api_key"?value:String(body.api_key||"").trim(),apiSecret=name==="cloudinary_api_secret"?value:String(body.api_secret||"").trim();
+    if(!/^[A-Za-z0-9_-]{1,100}$/.test(cloud)||!apiKey||!apiSecret)return json({error:"Enter Cloudinary cloud name, API key and API secret."},400);
+    const basic=btoa(apiKey+":"+apiSecret);
+    response=await fetch("https://api.cloudinary.com/v1_1/"+cloud+"/resources/image?max_results=1",{headers:{Authorization:"Basic "+basic},signal:AbortSignal.timeout(12000)});
+   }else if(name==="pollinations_api_key"){
+    return json({ok:true,supported:false,message:"Pollinations has no quota-safe credential verification endpoint."});
+   }else{
+    return json({ok:true,supported:false,message:"This is a configuration field, not a testable API key."});
+   }
+   const connected=Boolean(response?.ok);
+   return json({ok:true,supported:true,connected,status:response?.status||0});
+  }
   if(action==="save"){
    const value=String(body.secret_value||"").trim();
    if(value.length<2||value.length>4096)return json({error:"Key length is invalid."},400);
