@@ -68,7 +68,7 @@
     </div>
     <div class="cm-step-footer">
      <button class="btn" id="cmApproveNext" ${running?'disabled':''}>Approve & Next →</button>
-     <button class="btn secondary" id="cmAutoPilot" ${running?'disabled':''}>⚡ Auto-Pilot Mode ${state.auto?'ON':'OFF'}</button>
+     <button class="btn secondary" id="cmAutoPilot" ${running&&!state.auto?'disabled':''}>⚡ Auto-Pilot Mode ${state.auto?'ON':'OFF'}</button>
      <button class="miniBtn" id="cmRunStep" ${running?'disabled':''}>Regenerate</button>
     </div>
    </article>
