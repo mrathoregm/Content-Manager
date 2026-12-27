@@ -131,6 +131,9 @@
     const activeUser=typeof user!=='undefined'?user:window.user;
     if(!activeUser){addTurn('user',text);addTurn('assistant','पहले अपने Content Manager अकाउंट में sign in करें। उसके बाद मैं आपकी निजी memory और AI workflow इस्तेमाल कर सकूँगा।');return;}
     input.value='';addTurn('user',text);
+    if(/हमेशा|आगे से|ध्यान रखना|मेरी पसंद|मुझे .* पसंद|I prefer|always/i.test(text)){
+      memory.learnedNotes.push(text.slice(0,500));memory.learnedNotes=memory.learnedNotes.slice(-20);persistMemory();
+    }
     const intent=classify(text),plan=buildPlan(text,intent);memory.lastPlan=plan;
     addTurn('assistant','मैंने आपका उद्देश्य समझा: '+intent.category+' · लगभग '+intent.duration+' मिनट।\nयोजना: '+plan.steps.map((s,i)=>(i+1)+'. '+s.agent+' — '+s.task).join('\n')+'\n\nअब इसी योजना के अनुसार काम शुरू कर रहा हूँ।');
     const asksMemory=/(मेरी पसंद|क्या याद|याद है|पिछला काम|मेरे बारे में)/i.test(text);
