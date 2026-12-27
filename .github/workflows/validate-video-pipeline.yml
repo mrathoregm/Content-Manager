@@ -6,7 +6,8 @@ on:
     paths:
       - "automation/video_pipeline/**"
       - "supabase/functions/video-job-control/**"
-      - "supabase/functions/video-runner-bridge/**"
+      - "supabase/functions/video-runner-bridge/**
+      - "supabase/functions/manage-video-pipeline-secrets/**""
       - ".github/workflows/generate_video.yml"
       - ".github/workflows/validate-video-pipeline.yml"
   pull_request:
@@ -14,7 +15,8 @@ on:
     paths:
       - "automation/video_pipeline/**"
       - "supabase/functions/video-job-control/**"
-      - "supabase/functions/video-runner-bridge/**"
+      - "supabase/functions/video-runner-bridge/**
+      - "supabase/functions/manage-video-pipeline-secrets/**""
       - ".github/workflows/generate_video.yml"
       - ".github/workflows/validate-video-pipeline.yml"
 
@@ -38,4 +40,4 @@ jobs:
         with:
           deno-version: v2.x
       - name: Type-check new Edge Functions
-        run: deno check --no-lock supabase/functions/video-job-control/index.ts supabase/functions/video-runner-bridge/index.ts
+        run: deno check --no-lock supabase/functions/video-job-control/index.ts supabase/functions/video-runner-bridge/index.ts supabase/functions/manage-video-pipeline-secrets/index.ts
