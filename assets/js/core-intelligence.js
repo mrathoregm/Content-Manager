@@ -168,12 +168,12 @@
   }
   function buildPlan(text,intent){
     const steps=[];
-    if(intent.research||intent.makeVideo||intent.idea)steps.push({agent:'Scout',task:'विषय, दर्शक और उपलब्ध स्रोतों की जाँच'});
-    if(intent.idea||intent.makeVideo)steps.push({agent:'Storysmith',task:'मौलिक concept, hook और कहानी'});
-    if(intent.script||intent.makeVideo)steps.push({agent:'Storysmith',task:'Hindi narration, dialogue और captions'});
-    if(intent.makeVideo)steps.push({agent:'Studio',task:'दृश्य, आवाज़ और production package'});
-    if(intent.quality||intent.makeVideo)steps.push({agent:'Guardian',task:'तथ्य, भाषा, originality और quality check'});
-    if(!steps.length)steps.push({agent:'Core Brain',task:'निर्देश समझना, संदर्भ देखना और अगला उचित कदम तय करना'});
+    if(intent.research||intent.makeVideo||intent.idea)steps.push({agent:'Scout',task:'Research topic, audience and available sources'});
+    if(intent.idea||intent.makeVideo)steps.push({agent:'Storysmith',task:'Develop an original concept, hook and story'});
+    if(intent.script||intent.makeVideo)steps.push({agent:'Storysmith',task:'Create narration, dialogue and captions'});
+    if(intent.makeVideo)steps.push({agent:'Studio',task:'Prepare visuals, voice and production package'});
+    if(intent.quality||intent.makeVideo)steps.push({agent:'Guardian',task:'Check facts, language, originality and quality'});
+    if(!steps.length)steps.push({agent:'Core Brain',task:'Understand the request, review context and select the next action'});
     return {goal:text,category:intent.category,durationMinutes:Number(intent.duration),steps,approvalRequired:true,createdAt:new Date().toISOString()};
   }
   async function askCoreBrain(message){
@@ -191,7 +191,7 @@
     if(busy||planning)return;
     const input=el('cmBrainInput'),text=input.value.trim();if(!text)return;
     const activeUser=typeof user!=='undefined'?user:window.user;
-    if(!activeUser){addTurn('user',text);addTurn('assistant','पहले अपने Content Manager अकाउंट में sign in करें। उसके बाद मैं आपकी निजी memory और AI workflow इस्तेमाल कर सकूँगा।');return;}
+    if(!activeUser){addTurn('user',text);addTurn('assistant','Sign in to your Content Manager account first. Then I can use your private workspace memory and AI workflow.');return;}
     input.value='';addTurn('user',text);
     if(/हमेशा|आगे से|ध्यान रखना|मेरी पसंद|मुझे .* पसंद|I prefer|always/i.test(text)){
       memory.learnedNotes.push(text.slice(0,500));memory.learnedNotes=memory.learnedNotes.slice(-20);persistMemory();
@@ -199,7 +199,7 @@
     const intent=classify(text);
     const asksMemory=/(मेरी पसंद|क्या याद|याद है|पिछला काम|मेरे बारे में)/i.test(text);
     if(asksMemory){
-      const notes=memory.learnedNotes.slice(-5).join(' · ')||'अभी तक आपकी कोई अतिरिक्त creator preference दर्ज नहीं है।';
+      const notes=memory.learnedNotes.slice(-5).join(' · ')||'No additional creator preferences have been saved yet.';
       addTurn('assistant','मेरी workspace memory में '+memory.turns.filter(t=>t.role==='user').length+' हाल के निर्देश उपलब्ध हैं। पिछली दर्ज पसंद: '+notes+'। आप जो नई शैली या नियम बताएँगे, उसे आगे के काम में संदर्भ के रूप में रखूँगा।');
       return;
     }
@@ -219,12 +219,12 @@
       approvalRequired:true,createdAt:new Date().toISOString()
     }:localPlan;
     memory.lastPlan=plan;
-    const understood=brain?.response||('मैंने आपका उद्देश्य समझा: '+intent.category+' · लगभग '+intent.duration+' मिनट।');
+    const understood=brain?.response||('I understood your goal: '+intent.category+' · लगभग '+intent.duration+' मिनट।');
     addTurn('assistant',understood+(plannerNote?'\n'+plannerNote:'')+(plan.steps.length?'\nमेरी योजना:\n'+plan.steps.map((s,i)=>(i+1)+'. '+s.agent+' — '+s.task).join('\n'):''));
     const actions=remoteActions.length?remoteActions:null;
     planning=false;el('cmBrainState').textContent='● Ready';
     if(!actions&&!intent.makeVideo&&!intent.research&&!intent.script&&!intent.idea&&!intent.quality){
-      addTurn('assistant','मैंने आपका निर्देश समझ लिया। इस काम के लिए अभी कोई सुरक्षित executable agent action नहीं चुना गया, इसलिए बिना जरूरी टूल के नकली परिणाम नहीं बनाऊँगा।');
+      addTurn('assistant','I understood your instruction. No safe executable agent action was selected for this task, so I will not fabricate a result without the required tool.');
       return;
     }
     if(actions&&actions.length===0)return;
@@ -263,72 +263,72 @@
             addTurn('assistant','Guardian verdict: '+finalQualityVerdict+'\n'+String(report.summary||'')+(Array.isArray(report.issues)?'\n'+report.issues.map(x=>'• '+String(x.issue||'')+' → '+String(x.fix||'')).join('\n'):''));
             if(finalQualityVerdict!=='PASS'&&finalQualityVerdict!=='REVISE'&&finalQualityVerdict!=='AVOID'){
               needsAttention=true;
-              addTurn('assistant','Guardian का verdict पढ़ा नहीं जा सका। मैं इसे PASS नहीं मानूँगा; मानव समीक्षा जरूरी है।');
+              addTurn('assistant','The Guardian verdict could not be read. I will not treat it as PASS; human review is required.');
               break;
             }
             if(finalQualityVerdict==='REVISE'&&!String(report.revision_brief||'').trim()){
               needsAttention=true;
-              addTurn('assistant','Guardian ने सुधार माँगा है, लेकिन स्पष्ट revision brief नहीं दिया। मैंने अनुमान से बदलाव नहीं किया; मानव समीक्षा जरूरी है।');
+              addTurn('assistant','Guardian requested a revision but did not provide a clear revision brief. I did not make assumptions; human review is required.');
               break;
             }
             if(finalQualityVerdict==='AVOID'){
               needsAttention=true;
-              addTurn('assistant','यह draft safety, rights या policy के कारण रोक दिया गया है। इसे publish नहीं किया जाएगा; पहले मानव समीक्षा जरूरी है।');
+              addTurn('assistant','This draft is blocked for safety, rights or policy reasons. It will not be published until it receives human review.');
               break;
             }
             if(finalQualityVerdict==='REVISE'&&String(report.revision_brief||'').trim()){
-              addTurn('assistant','Guardian ने सुधार योग्य कमियाँ पकड़ी हैं। मैं एक सीमित automatic revision कर रहा हूँ और फिर दोबारा जाँचूँगा।');
+              addTurn('assistant','Guardian found issues that can be revised. I am preparing one limited automatic revision and will run the checks again.');
               const repairContext=(topic+'\nPREVIOUS AGENT OUTPUTS:\n'+outputs.slice(-3).map(x=>x.action+': '+String(x.result?.output||'').slice(0,2200)).join('\n')+'\nGUARDIAN REVISION BRIEF:\n'+String(report.revision_brief)+'\nISSUES:\n'+JSON.stringify(report.issues||[])).slice(0,9500);
               const lastDraftOutput=outputs.filter(x=>!['trend_research','quality_check'].includes(x.action)).slice(-1)[0];
               const preferredFallback=lastDraftOutput?.result?.provider;
               let repaired=await runCreatorAI('revise_content',repairContext,preferredFallback?[preferredFallback]:[]);
               if(!repaired&&preferredFallback){
-                addTurn('assistant','अगले configured AI से सुधार नहीं हो सका; अब उपलब्ध provider chain को दोबारा मौका दे रहा हूँ।');
+                addTurn('assistant','The next configured AI could not complete the revision. I am retrying the available provider chain.');
                 repaired=await runCreatorAI('revise_content',repairContext);
               }
               if(!repaired){
                 needsAttention=true;
-                addTurn('assistant','स्वतः सुधार पूरा नहीं हो सका। पुराना draft सुरक्षित है; इसे अधूरा मानकर मानव समीक्षा के लिए रोक दिया है।');
+                addTurn('assistant','Automatic revision could not be completed. The previous draft is preserved and this task is paused for human review.');
                 break;
               }
               outputs.push({action:'revise_content',result:repaired});
               const revisedText=typeof repaired.output==='string'?repaired.output:JSON.stringify(repaired.output||repaired);
-              addTurn('assistant','Self-correction editor ने एक revision तैयार किया।\n'+revisedText.slice(0,2200));
+              addTurn('assistant','The self-correction editor prepared a revision.\n'+revisedText.slice(0,2200));
               const recheck=await runCreatorAI('quality_check',(repairContext+'\nREVISED DRAFT:\n'+revisedText).slice(0,9500));
               if(!recheck){
                 needsAttention=true;
-                addTurn('assistant','Revision के बाद Guardian की दोबारा जाँच नहीं हो सकी। इसे approved नहीं माना जाएगा।');
+                addTurn('assistant','Guardian could not recheck the revision. It will not be marked as approved.');
                 break;
               }
               outputs.push({action:'quality_check_recheck',result:recheck});
               const recheckText=typeof recheck.output==='string'?recheck.output:JSON.stringify(recheck.output||recheck);
               const finalReport=parseGuardianReport(recheckText);
               finalQualityVerdict=String(finalReport?.verdict||'UNKNOWN').toUpperCase();
-              addTurn('assistant','दूसरी Guardian जाँच: '+finalQualityVerdict+'\n'+String(finalReport?.summary||recheckText).slice(0,1500));
+              addTurn('assistant','Second Guardian review: '+finalQualityVerdict+'\n'+String(finalReport?.summary||recheckText).slice(0,1500));
               if(finalQualityVerdict!=='PASS'){
                 needsAttention=true;
-                addTurn('assistant','एक automatic सुधार और दोबारा जाँच के बाद भी कुछ बातें बाकी हैं। मैंने आगे का काम रोक दिया है; अब तुम्हारी समीक्षा चाहिए।');
+                addTurn('assistant','Some issues remain after one automatic revision and recheck. I have paused the workflow for your review.');
                 break;
               }
             }
           }else{
             needsAttention=true;
-            addTurn('assistant','Guardian का quality report valid JSON में नहीं मिला। इसे PASS नहीं माना जाएगा; कृपया review करें।\\n'+raw.slice(0,1600));
+            addTurn('assistant','The Guardian quality report was not valid JSON. It will not be treated as PASS; please review it.\\n'+raw.slice(0,1600));
             break;
           }
         }
       }
       if(needsAttention){
         memory.lastPlan={...plan,status:'needs_attention',completedAt:new Date().toISOString(),completedActions:outputs.map(x=>x.action),qualityVerdict:finalQualityVerdict};
-        addTurn('assistant','Workflow अधूरा रखा गया है। कोई public publishing नहीं हुई। पहले बची हुई quality/safety समस्या की समीक्षा करें।');
+        addTurn('assistant','The workflow remains incomplete. Nothing was published publicly. Review the remaining quality or safety issue first.');
       }else{
         memory.lastPlan={...plan,status:'completed',completedAt:new Date().toISOString(),completedActions:outputs.map(x=>x.action),qualityVerdict:finalQualityVerdict};
-        if(outputs.some(x=>x.action==='production_pack'))memory.learnedNotes.push('वीडियो workflow चुना: '+intent.category+', '+intent.duration+' मिनट।');
-        addTurn('assistant',outputs.some(x=>x.action==='production_pack')?'प्रारंभिक AI workflow पूरा हुआ। यह production package और Guardian review है; वास्तविक MP4 render और publish अलग चरण हैं। वीडियो को सार्वजनिक करने से पहले तुम्हारा approval जरूरी रहेगा।':'आपका अनुरोधित चरण पूरा हुआ। परिणाम ऊपर दिए हैं।');
+        if(outputs.some(x=>x.action==='production_pack'))memory.learnedNotes.push('Video workflow selected: '+intent.category+', '+intent.duration+' मिनट।');
+        addTurn('assistant',outputs.some(x=>x.action==='production_pack')?'The initial AI workflow is complete. This includes the production package and Guardian review; MP4 rendering and publishing are separate stages. Your approval is required before anything is published.':'The requested stage is complete. The result is shown above.');
       }
     }catch(error){
       memory.lastPlan={...plan,status:'needs_attention',error:String(error.message||error)};
-      addTurn('assistant','यहाँ काम रुक गया: '+String(error.message||error)+'। मैंने इसे अधूरा चिह्नित किया है; बिना सफल परिणाम के आगे का चरण नहीं चलाऊँगा।');
+      addTurn('assistant','The workflow stopped here: '+String(error.message||error)+'। I marked this task as incomplete. The next stage will not run without a successful result.');
     }finally{
       busy=false;el('cmBrainSend').disabled=false;el('cmBrainState').textContent='● Ready';el('cmBrainProgress').style.display='none';renderWorkflow();persistMemory();
     }
