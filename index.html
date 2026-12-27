@@ -229,7 +229,7 @@ function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
 function toLocalDateTime(value){if(!value)return '';const d=new Date(value);return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16)}
 
 const AI_FUNCTION_URL=SUPABASE_URL+'/functions/v1/creator-ai';
-async function runCreatorAI(action,topic){
+async function runCreatorAI(action,topic,excludeProviders=[]){
  if(!user){toast('Please sign in first.');return null}
  if(!topic||!topic.trim()){toast('पहले video category चुनें।');return null}
  const ids={trend_research:'aiResearch',ideas:'aiIdeas',script:'aiScript',production_pack:'aiProduction',quality_check:'aiQuality',meme_audio_research:'aiMemeScout',series_plan:'aiSeries',copyright_review:'aiCopyrightReview'};
@@ -241,7 +241,7 @@ async function runCreatorAI(action,topic){
   const pageTitles={overview:'Home',ideas:'Choose video',production:'Video studio',calendar:'Publishing calendar',approval:'Review & publish',social:'Channel management',account:'Account & security',settings:'Settings'};
   const sectionRoles={overview:'Creator dashboard and autonomous video workflow.',ideas:'Start autonomous Hindi video creation from the selected category. Research and choose a topic without asking for typed input.',production:'Complete video production: script, captions, memes, sounds, soundtrack cues, storyboard, edit plan and final video preview.',approval:'Final human review and approval before any public publishing.',calendar:'Publishing schedule and status.',social:'Manage connected channels, comments and post performance.'};
   const siteContext={page_id:pageId,page_title:pageTitles[pageId]||pageId,section_role:sectionRoles[pageId]||'Follow this workspace section and the exact user topic.'};
-  const payload={action,topic,language:'Hindi',niche:'Hindi home-video creator: relatable home, family, everyday-life, comedy, original love stories, tech and general knowledge videos for Indian audience',platforms:['youtube','facebook','instagram'],site_context:JSON.stringify(siteContext)};
+  const payload={action,topic,language:'Hindi',niche:'Hindi video creator: original stories, comedy, explainers and audience-first video content for Indian audience',platforms:['youtube','facebook','instagram'],site_context:JSON.stringify(siteContext),exclude_providers:Array.isArray(excludeProviders)?excludeProviders:[]};
   if(action==='trend_research'){
    const {data,error}=await db.functions.invoke('creator-ai',{body:payload});
    if(error)throw error;
