@@ -100,6 +100,7 @@ async function runTrendResearchInBackground(args: {
       ". Platforms: " + platforms + ". Language: Hindi. Topic: " + JSON.stringify(topic) +
       ". Use supplied current web/news evidence only as source leads; distinguish verified facts from interpretation and original creative ideas. Do not invent trends, views, rankings or citations. Return current relevant signals, creator relevance, five original video ideas, fact-check/copyright risks and source links.\\n\\n" + feedText;
     const generated = await generateWithProviderChain({
+      ownerId,
       systemInstruction: "You are the research agent inside Content Manager. Write clear natural Hindi. Use only supplied source leads; distinguish verified facts, interpretation and original ideas. Never invent sources or claim social virality without evidence.",
       prompt,
       generationConfig: { temperature: 0.55, maxOutputTokens: 4200 },
@@ -304,6 +305,7 @@ Deno.serve(async (req: Request) => {
   let generated:any;
   try {
     generated = await generateWithProviderChain({
+    ownerId: String(authUser?.id || ""),
     systemInstruction,
     prompt: generationPrompt,
     generationConfig,
