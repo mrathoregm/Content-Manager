@@ -155,7 +155,12 @@
     planning=true;el('cmBrainState').textContent='● Thinking';
     let brain=null,plannerNote='';
     try{brain=await askCoreBrain(text);}catch(error){plannerNote='AI planner अभी उपलब्ध नहीं था, इसलिए मैंने अपने local intent rules से fallback plan बनाया।';console.warn('Core Brain planner fallback:',error.message||error);}
-    const remoteActions=Array.isArray(brain?.plan)?brain.plan.map(x=>x.action).filter(Boolean):[];
+    const allowedActions=new Set(["trend_research","ideas","script","production_pack","quality_check","series_plan","copyright_review","meme_audio_research"]);
+    const remoteActions=Array.isArray(brain?.plan)?brain.plan.map(x=>x.action).filter(action=>allowedActions.has(action)):[];
+    if(Array.isArray(brain?.memory_updates)&&brain.memory_updates.length){
+      memory.learnedNotes=[...memory.learnedNotes,...brain.memory_updates.map(x=>String(x).slice(0,300))].slice(-20);
+      persistMemory();
+    }
     const localPlan=buildPlan(text,intent);
     const plan=brain?{
       goal:text,category:intent.category,durationMinutes:Number(intent.duration),
