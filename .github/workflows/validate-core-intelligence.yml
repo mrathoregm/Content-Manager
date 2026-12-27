@@ -4,6 +4,8 @@ on:
     branches: [ai-studio-rebuild]
     paths:
       - "assets/js/core-intelligence.js"
+      - "assets/js/ai-connections.js"
+      - "CREATOR_BRAIN_PLAYBOOK.md"
       - "index.html"
       - "supabase/functions/creator-brain/**"
       - ".github/workflows/validate-core-intelligence.yml"
@@ -22,4 +24,6 @@ jobs:
         with:
           node-version: 22
       - name: Check browser module syntax
-        run: node --check assets/js/core-intelligence.js
+        run: |
+          node --check assets/js/core-intelligence.js
+          node --check assets/js/ai-connections.js
