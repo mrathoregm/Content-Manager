@@ -122,12 +122,64 @@ body{width:100%;overflow-x:hidden;overscroll-behavior-x:none;touch-action:pan-y}
  .mobile button{flex:1 0 0;min-width:0;white-space:nowrap}
 }
 @media(prefers-reduced-motion:reduce){.side,#sideBackdrop{transition:none!important}html{scroll-behavior:auto}}
+
+/* Creator Command Center — premium glass workspace */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');
+:root{--bg:#06070B;--panel:rgba(255,255,255,.035);--line:rgba(255,255,255,.09);--muted:#9298ad;--text:#f7f7fb;--cyan:#06B6D4;--rose:#F43F5E;--violet:#8B5CF6;--amber:#F59E0B;--emerald:#10B981;--r:16px}
+body{background:radial-gradient(circle at 8% 15%,#7c3aed20,transparent 28%),radial-gradient(circle at 85% 22%,#06b6d420,transparent 30%),radial-gradient(circle at 72% 88%,#ec489920,transparent 30%),#06070B;font-family:Inter,sans-serif;letter-spacing:-.01em}
+h1,h2,h3,.brand b{font-family:'Plus Jakarta Sans',sans-serif;letter-spacing:-.02em}
+.shell{grid-template-columns:220px minmax(0,1fr)}
+.side{width:220px;padding:22px 13px;background:rgba(8,9,15,.86);border-right:1px solid rgba(255,255,255,.08);backdrop-filter:blur(20px)}
+.nav button{font-size:11px;min-height:42px}
+.main{max-width:none;padding:28px clamp(16px,3vw,44px) 64px}
+.card,.connCard,.psCard{background:rgba(255,255,255,.03)!important;backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,.08)!important;border-radius:16px!important;box-shadow:0 18px 50px #0004}
+.btn{background:linear-gradient(135deg,#6366F1 0%,#EC4899 100%);color:#fff;box-shadow:0 8px 28px #a855f744}
+.btn:hover{transform:translateY(-2px);filter:brightness(1.08)}
+#cmBrain{display:none!important}
+#page-studio,#page-vault{display:none}
+#page-studio.active,#page-vault.active{display:block}
+#page-approval,#page-calendar,#page-social,#page-connections,#page-settings,#page-account,#page-overview,#page-research,#page-ideas,#page-scripts,#page-production,#page-agents{display:none!important}
+#page-approval.active,#page-calendar.active,#page-social.active{display:block!important}
+#cmCreatorStudio{display:grid;gap:16px}
+.cm-shell-card{border:1px solid rgba(255,255,255,.08);border-radius:16px;background:rgba(255,255,255,.03);backdrop-filter:blur(20px);padding:18px}
+.cm-step-index{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.cm-step-index button{min-width:0;text-align:left;border:1px solid var(--line);border-radius:13px;padding:12px;background:#ffffff05;color:#aab0c3}
+.cm-step-index button.active{background:linear-gradient(140deg,#ffffff12,#ffffff04);border-color:var(--step);color:#fff;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--step) 30%,transparent)}
+.cm-step-index b{display:block;font-size:10px}.cm-step-index small{display:block;font-size:9px;color:#858da4;margin-top:5px}
+.cm-step-card{--step:#06B6D4;border:1px solid color-mix(in srgb,var(--step) 45%,transparent);border-radius:16px;background:linear-gradient(145deg,color-mix(in srgb,var(--step) 9%,#0c0d14),rgba(255,255,255,.025));padding:18px}
+.cm-step-top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.cm-step-top h2{font-size:16px;margin:0}.cm-step-status{font-size:9px;color:var(--step);border:1px solid color-mix(in srgb,var(--step) 35%,transparent);border-radius:30px;padding:6px 9px}
+.cm-step-output{margin-top:14px;border:1px solid #ffffff12;border-radius:12px;background:#05060a80;overflow:hidden}
+.cm-step-output summary{cursor:pointer;padding:12px;font-size:10px;color:#c9cce0}.cm-step-output pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:0 13px 13px;margin:0;color:#d9dced;font:11px/1.75 Inter, sans-serif;max-height:420px;overflow:auto}
+.cm-step-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.cm-control{border:1px solid #ffffff12;border-radius:12px;padding:12px;background:#ffffff04;min-width:0}
+.cm-control-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px;font-size:10px;font-weight:700}
+.cm-control textarea,.cm-control input{width:100%;box-sizing:border-box;border:1px solid #ffffff18;border-radius:10px;background:#070910;color:#f5f5fb;padding:10px;font:11px/1.6 Inter,sans-serif;outline:none}
+.cm-control textarea{min-height:110px;resize:vertical}
+.cm-control textarea:focus,.cm-control input:focus{border-color:#8b5cf6}
+.cm-control .btn,.cm-control .miniBtn{margin-top:8px}
+.cm-step-footer{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.cm-step-footer button{flex:1;min-width:130px}
+.cm-vault-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.cm-vault-card{padding:15px;border:1px solid #ffffff12;border-radius:14px;background:rgba(255,255,255,.025)}
+.cm-vault-card h3{font-size:12px;margin:0 0 5px}.cm-vault-card small{color:#8f96ab;font-size:9px}
+.cm-vault-card input{width:100%;box-sizing:border-box;margin-top:10px;background:#080a11;border:1px solid #ffffff18;border-radius:10px;padding:10px;color:#fff;font-size:11px}
+.cm-vault-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
+.cm-vault-actions button{font-size:9px;padding:8px 10px}
+.cm-vault-status{font-size:9px;color:#aeb5c8;margin-top:8px;min-height:14px}
+.cm-toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.cm-toolbar input{flex:1;min-width:220px}
+.cm-tag{font-size:9px;color:#aeb6cc;border:1px solid #ffffff16;border-radius:30px;padding:6px 9px}
+@media(max-width:760px){.shell{display:block}.side{display:none!important}.main{padding:16px 12px 92px}.mobile{display:flex;position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));border:1px solid #ffffff1b;border-radius:18px;background:rgba(12,13,22,.88);backdrop-filter:blur(22px);box-shadow:0 16px 50px #0009;padding:8px 5px;z-index:40;justify-content:space-around}.mobile button{flex:1;border:0;background:transparent;color:#8c93a8;font-size:9px}.mobile button.active{color:#fff}.mobile i{font-style:normal;font-size:14px}.cm-step-index{grid-template-columns:repeat(5,minmax(74px,1fr));overflow:auto;padding-bottom:4px}.cm-step-actions,.cm-vault-grid{grid-template-columns:1fr}.cm-step-card,.cm-shell-card{padding:13px}.cm-step-footer button{min-width:100%}.topright .uiLanguageWrap{display:none}}
 </style></head>
 <body>
 <div class="shell"><aside class="side" id="side"><div class="brand"><div class="logo"><div class="cm-logo-wrap"><img class="cm-brand-image" src="./icon.svg?v=4" alt="Content Manager logo"></div></div><div><b>Content Manager</b><small>CREATOR COMMAND CENTER</small></div></div>
-<div class="navlabel">VIDEO WORKFLOW</div><nav class="nav">
-<button class="active" data-page="overview"><span class="ico">◈</span>Home</button><button data-page="ideas"><span class="ico">01</span>Choose video</button><button data-page="production"><span class="ico">02</span>Video studio</button><button data-page="approval"><span class="ico">03</span>Review & publish</button><button data-page="calendar"><span class="ico">04</span>Publishing calendar</button><button data-page="social"><span class="ico">05</span>Channel management</button>
-<div class="navlabel">ACCOUNT</div><button data-page="connections"><span class="ico">✦</span>AI Connections</button><button data-page="account"><span class="ico">◉</span>Account & security</button><button data-page="settings"><span class="ico">⚙</span>Settings</button></nav>
+<div class="navlabel">WORKSPACE</div><nav class="nav">
+<button class="active" data-page="studio"><span class="ico">01</span>Studio Pipeline</button>
+<button data-page="review"><span class="ico">02</span>Review & Calendar</button>
+<button data-page="channels"><span class="ico">03</span>Channels</button>
+<button data-page="vault"><span class="ico">04</span>API Vault & Settings</button>
+</nav>
 <div class="sidefoot"><div class="quota"><b>✦ Free-first studio</b><p>Designed to stay within free tiers. Paid APIs and unapproved actions stay disabled.</p></div></div></aside><div id="sideBackdrop" aria-hidden="true"></div>
 <main class="main"><header class="top"><div style="display:flex;align-items:center;gap:12px"><button class="iconbtn hamb" id="hamb">☰</button><div class="crumb">Workspace / <b id="crumb">Overview</b></div></div><div class="topright"><label class="uiLanguageWrap" for="uiLanguageSelect"><span>Language</span><select id="uiLanguageSelect" aria-label="Interface language"><option value="en">English</option><option value="hi">हिन्दी</option></select></label><div class="accountWrap"><button class="userchip" id="accountChip" type="button" aria-expanded="false" aria-controls="accountMenu"><div class="avatar" id="avatar">C</div><span id="userLabel">My Studio</span><span aria-hidden="true">⌄</span></button><div class="accountMenu" id="accountMenu"><div class="accountMenuHead"><div class="avatar" id="menuAvatar" style="width:42px;height:42px">C</div><div><b id="menuName">My Creator Account</b><small id="menuEmail">Sign-in email</small></div></div><div class="accountMeta"><div><span>Account status</span><b id="menuVerified">Checking…</b></div><div><span>Member since</span><b id="menuCreated">—</b></div></div><div class="accountMenuActions"><button class="btn" id="openMyAccount" type="button">Account & Security</button><button class="btn secondary" id="menuSignOut" type="button">Sign out</button></div></div></div></div></header>
 <section class="section active" id="page-overview"><div class="head"><div><div class="eyebrow">YOUR CREATOR ECOSYSTEM</div><h1>Good to see you again.</h1><p>Choose a category and let AI prepare the research, script, sound direction and production plan.</p></div></div>
@@ -200,8 +252,22 @@ body{width:100%;overflow-x:hidden;overscroll-behavior-x:none;touch-action:pan-y}
 <section class="section" id="page-social"><div class="head"><div><div class="eyebrow">ONE PLACE · ALL CHANNELS</div><h1>Social hub</h1><p>Separate channel health, publishing status and audience conversations in one workspace.</p></div></div><div class="platforms" style="margin-bottom:14px"><div class="platformstat"><b>▶ YouTube</b><small id="socialYt">Connection not verified</small><small id="socialYtMetrics">Analytics sync not connected</small></div><div class="platformstat"><b>◎ Instagram</b><small id="socialIg">Connection not verified</small><small id="socialIgMetrics">Analytics sync not connected</small></div><div class="platformstat"><b>f Facebook</b><small id="socialFb">Connection not verified</small><small id="socialFbMetrics">Analytics sync not connected</small></div></div><div class="card"><div class="cardtitle"><h3>Unified comments inbox</h3><span id="socialCommentCount">0 comments</span></div><div id="socialComments"><div class="empty"><strong>No synced comments yet.</strong>Connect official platform accounts and enable comment sync to populate this inbox.</div></div></div><div class="card" style="margin-top:14px"><div class="cardtitle"><h3>Platform metrics</h3><span>Live API data only</span></div><p class="muted" style="font-size:10px;line-height:1.7">Views, likes, shares, reach and follower changes will appear separately for each platform after official OAuth and analytics permissions are connected. We will not display invented or sample numbers as real metrics.</p></div></section><section class="section" id="page-account"><div class="head"><div><div class="eyebrow">PRIVATE LOGIN · ACCOUNT SECURITY</div><h1>Account & Security</h1><p>Your personal workspace login and security controls. No public creator profile is needed.</p></div><span class="pill" id="accountVerified">Checking account…</span></div><div class="two"><div class="card"><div class="cardtitle"><h3>Login details</h3><span>Private account</span></div><div class="fieldrow"><label>Login email</label><input class="field" id="accountEmail" readonly></div><div class="fieldrow"><label>Account created</label><input class="field" id="accountCreated" readonly></div><div class="fieldrow"><label>Last sign-in</label><input class="field" id="accountLastSignIn" readonly></div><p class="muted" style="font-size:10px;line-height:1.6">These details are private and only manage your Content Manager access.</p></div><div class="card"><div class="cardtitle"><h3>Password & access</h3><span>Security</span></div><div class="fieldrow"><label>New password</label><input class="field" id="newPassword" type="password" minlength="8" autocomplete="new-password" placeholder="At least 8 characters"></div><button class="btn secondary" id="updatePassword">Update password</button><div style="height:1px;background:#ffffff16;margin:17px 0"></div><div class="fieldrow"><label>Change login email</label><input class="field" id="newEmail" type="email" placeholder="New email address"></div><button class="btn secondary" id="updateEmail">Request email change</button><p class="muted" style="font-size:9px;line-height:1.6;margin-top:10px">You may need to verify the new email address before the change takes effect.</p><button class="btn ghost" id="resetPasswordEmail" style="margin-top:8px">Send password reset email</button><button class="btn ghost" id="accountSignOut" style="margin:14px 0 0">Sign out</button></div></div></section>
 <section class="section" id="page-connections"><div class="head"><div><div class="eyebrow">PROVIDER CONFIGURATION</div><h1>AI Connections</h1><p>Connect and test the AI providers you want to use. Provider routing is handled automatically.</p></div></div><div id="cmConnectionsRoot"></div></section>
 <section class="section" id="page-settings"><div class="head"><div><div class="eyebrow">WORKSPACE SETTINGS</div><h1>Settings</h1><p>Manage your workspace preferences and content defaults.</p></div></div><div class="two"><div class="card"><div class="cardtitle"><h3>Content defaults</h3><span>Automatic</span></div><p class="muted" style="font-size:11px;line-height:1.7">Default content language: Hindi. AI selects a topic and format based on the chosen category.</p><input type="hidden" id="language" value="Hindi"><input type="hidden" id="niche" value="Hindi home-video creator: relatable home, family, comedy, original love stories, tech and general knowledge videos for Indian audience."><button class="btn secondary" id="saveSettings" type="button" style="display:none">Save preferences</button></div><div class="card"><div class="cardtitle"><h3>Privacy & publishing</h3><span>Human review</span></div><div class="ideaList"><div class="idea"><div class="ideaIcon">🔒</div><div><h4>Private drafts</h4><p>AI-generated content stays in your private workspace.</p></div></div><div class="idea"><div class="ideaIcon">✓</div><div><h4>Your final approval</h4><p>Publishing approval is available only after video review.</p></div></div></div><button class="btn secondary" style="margin-top:14px" id="signOut">Sign out</button></div></div></section>
+
+<section class="section active" id="page-studio">
+  <div class="head"><div><div class="eyebrow">CREATOR WORKSPACE</div><h1>Studio Pipeline</h1></div><button class="btn" id="cmAutoRunAll">⚡ Auto-Run All</button></div>
+  <div id="cmCreatorStudio"></div>
+</section>
+<section class="section" id="page-vault">
+  <div class="head"><div><div class="eyebrow">PRIVATE CREDENTIALS</div><h1>API Vault & Settings</h1></div></div>
+  <div id="cmApiVault"></div>
+</section>
 </main></div>
-<div class="mobile" id="mobile"><button class="active" data-page="overview"><i>◈</i>Home</button><button data-page="ideas"><i>01</i>Choose</button><button data-page="production"><i>02</i>Studio</button><button data-page="approval"><i>03</i>Review</button><button data-page="calendar"><i>04</i>Calendar</button><button data-page="social"><i>05</i>Manage</button></div><div class="toast" id="toast"></div>
+<div class="mobile" id="mobile">
+<button class="active" data-page="studio"><i>01</i>Studio</button>
+<button data-page="review"><i>02</i>Review</button>
+<button data-page="channels"><i>03</i>Channels</button>
+<button data-page="vault"><i>04</i>Vault</button>
+</div><div class="toast" id="toast"></div>
 <div class="auth" id="auth"><div class="authbox"><div class="logo" style="margin-bottom:16px"><div class="cm-logo-wrap"><img class="cm-brand-image" src="./icon.svg?v=4" alt="Content Manager logo"></div></div><h2>Welcome to your studio.</h2><p>Sign in or create your Content Manager account. Your workspace is private and secured with Supabase Auth.</p><input class="field" id="email" type="email" placeholder="Email address"><input class="field" id="password" type="password" placeholder="Password (minimum 6 characters)"><div class="authactions"><button class="btn" id="signin">Sign in</button><button class="btn secondary" id="signup">Create account</button></div><div class="authhint" id="authhint">Email verification may be required before first sign-in.</div></div></div>
 <script>
 const SUPABASE_URL='https://qwcxqplvfnvgiljhnpqr.supabase.co';
@@ -210,9 +276,9 @@ const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 let user=null,ideas=[],drafts=[],research=[],socialConnections=[],socialComments=[],editingDraftId=null;
 const $=id=>document.getElementById(id);
 function toast(s){$('toast').textContent=s;$('toast').style.display='block';clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>$('toast').style.display='none',3500)}
-const validPages=['overview','ideas','production','approval','calendar','social','connections','settings','account'];
+const validPages=['studio','review','channels','vault','overview','ideas','production','approval','calendar','social','connections','settings','account'];
 function closeSidebar(){ $('side').classList.remove('open');$('sideBackdrop')?.classList.remove('open');document.body.classList.remove('sidebar-open');$('hamb')?.setAttribute('aria-expanded','false');}
-function navigate(p,options={}){if(!validPages.includes(p))return;document.querySelectorAll('.section').forEach(x=>x.classList.remove('active'));$('page-'+p)?.classList.add('active');document.querySelectorAll('[data-page]').forEach(x=>x.classList.toggle('active',x.dataset.page===p));const labels={overview:'Home',ideas:'Choose video',production:'Video studio',approval:'Review & publish',calendar:'Publishing calendar',social:'Channel management',connections:'AI Connections',settings:'Settings',account:'Account & security'};$('crumb').textContent=labels[p]||p;closeSidebar();if(options.history!==false){try{history.pushState({contentManagerPage:p},'', '#'+p)}catch(_){}}window.scrollTo({top:0,left:0,behavior:'instant'});}
+function navigate(p,options={}){if(!validPages.includes(p))return;document.querySelectorAll('.section').forEach(x=>x.classList.remove('active'));if(p==='review'){$('page-approval')?.classList.add('active');$('page-calendar')?.classList.add('active');}else if(p==='channels'){$('page-social')?.classList.add('active');}else if(p==='vault'){$('page-vault')?.classList.add('active');}else if(p==='studio'){$('page-studio')?.classList.add('active');}else $('page-'+p)?.classList.add('active');document.querySelectorAll('[data-page]').forEach(x=>x.classList.toggle('active',x.dataset.page===p));const labels={studio:'Studio Pipeline',review:'Review & Calendar',channels:'Channels',vault:'API Vault & Settings',overview:'Home',ideas:'Choose video',production:'Video studio',approval:'Review & publish',calendar:'Publishing calendar',social:'Channel management',connections:'AI Connections',settings:'Settings',account:'Account & security'};$('crumb').textContent=labels[p]||p;closeSidebar();if(options.history!==false){try{history.pushState({contentManagerPage:p},'', '#'+p)}catch(_){}}window.scrollTo({top:0,left:0,behavior:'instant'});}
 document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.page)));
 $('hamb').setAttribute('aria-expanded','false');$('hamb').onclick=()=>{const open=!$('side').classList.contains('open');$('side').classList.toggle('open',open);$('sideBackdrop').classList.toggle('open',open);document.body.classList.toggle('sidebar-open',open);$('hamb').setAttribute('aria-expanded',String(open));};
 $('sideBackdrop').addEventListener('click',closeSidebar);
@@ -220,8 +286,8 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSidebar();});
 let sideTouchStartX=0,sideTouchStartY=0;
 $('side').addEventListener('touchstart',e=>{const t=e.touches[0];sideTouchStartX=t.clientX;sideTouchStartY=t.clientY;},{passive:true});
 $('side').addEventListener('touchend',e=>{const t=e.changedTouches[0],dx=t.clientX-sideTouchStartX,dy=t.clientY-sideTouchStartY;if(Math.abs(dx)>65&&Math.abs(dx)>Math.abs(dy)*1.3&&dx<0)closeSidebar();},{passive:true});
-window.addEventListener('popstate',()=>{const page=location.hash.replace('#','');if(validPages.includes(page))navigate(page,{history:false});else navigate('overview',{history:false});});
-const initialPage=location.hash.replace('#','');if(validPages.includes(initialPage))navigate(initialPage,{history:false});else history.replaceState({contentManagerPage:'overview'},'','#overview');
+window.addEventListener('popstate',()=>{const page=location.hash.replace('#','');if(validPages.includes(page))navigate(page,{history:false});else navigate('studio',{history:false});});
+const initialPage=location.hash.replace('#','');if(validPages.includes(initialPage)&&!['overview','ideas','production','approval','calendar','social','connections','settings','account'].includes(initialPage))navigate(initialPage,{history:false});else navigate('studio',{history:false});
 $('accountChip').onclick=()=>{const menu=$('accountMenu'),open=!menu.classList.contains('open');menu.classList.toggle('open',open);$('accountChip').setAttribute('aria-expanded',String(open))};document.addEventListener('click',e=>{if(!e.target.closest('.accountWrap')){$('accountMenu').classList.remove('open');$('accountChip').setAttribute('aria-expanded','false')}});$('openMyAccount').onclick=()=>{$('accountMenu').classList.remove('open');$('accountChip').setAttribute('aria-expanded','false');navigate('account')};$('menuSignOut').onclick=async()=>{const {error}=await db.auth.signOut();if(error){toast(error.message);return}user=null;authVisible(true)};
 
 function authVisible(v){$('auth').style.display=v?'grid':'none'}
@@ -410,4 +476,4 @@ $('resetPasswordEmail').onclick=async()=>{if(!user?.email){toast('No login email
 $('accountSignOut').onclick=async()=>{const {error}=await db.auth.signOut();if(error){toast(error.message);return}user=null;authVisible(true)};
 
 db.auth.getSession().then(({data})=>{user=data.session?.user||null;if(user)signedIn();else authVisible(true)});db.auth.onAuthStateChange((event,session)=>{if(session?.user){user=session.user;authVisible(false)}else if(event==='SIGNED_OUT'){user=null;authVisible(true)}});
-</script><script src="https://js.puter.com/v2/"></script><script src="./assets/js/ui-language.js?v=9" defer></script><script src="./assets/js/core-intelligence.js?v=9" defer></script><script src="./assets/js/ai-connections.js?v=10" defer></script><script src="./assets/js/voiceover-studio.js?v=3" defer></script><script src="./assets/js/pipeline-studio.js?v=5" defer></script></body></html>
+</script><script src="https://js.puter.com/v2/"></script><script src="./assets/js/ui-language.js?v=9" defer></script><script src="./assets/js/core-intelligence.js?v=9" defer></script><script src="./assets/js/ai-connections.js?v=10" defer></script><script src="./assets/js/voiceover-studio.js?v=3" defer></script><script src="./assets/js/pipeline-studio.js?v=5"></script><script src="./assets/js/creator-command-center.js?v=1" defer></script>" defer></script></body></html>
