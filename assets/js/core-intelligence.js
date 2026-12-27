@@ -34,7 +34,7 @@
   const el = (id) => document.getElementById(id);
   const safe = (value) => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   const nowLabel = () => new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
-  let busy = false;
+  let busy = false, planning = false;
   let memory = {turns:[], creatorPreferences:{}, lastPlan:null, learnedNotes:[]};
 
   function mount(){
@@ -137,7 +137,7 @@
     return data;
   }
   async function submit(){
-    if(busy)return;
+    if(busy||planning)return;
     const input=el('cmBrainInput'),text=input.value.trim();if(!text)return;
     const activeUser=typeof user!=='undefined'?user:window.user;
     if(!activeUser){addTurn('user',text);addTurn('assistant','पहले अपने Content Manager अकाउंट में sign in करें। उसके बाद मैं आपकी निजी memory और AI workflow इस्तेमाल कर सकूँगा।');return;}
@@ -152,6 +152,7 @@
       addTurn('assistant','मेरी workspace memory में '+memory.turns.filter(t=>t.role==='user').length+' हाल के निर्देश उपलब्ध हैं। पिछली दर्ज पसंद: '+notes+'। आप जो नई शैली या नियम बताएँगे, उसे आगे के काम में संदर्भ के रूप में रखूँगा।');
       return;
     }
+    planning=true;el('cmBrainState').textContent='● Thinking';
     let brain=null,plannerNote='';
     try{brain=await askCoreBrain(text);}catch(error){plannerNote='AI planner अभी उपलब्ध नहीं था, इसलिए मैंने अपने local intent rules से fallback plan बनाया।';console.warn('Core Brain planner fallback:',error.message||error);}
     const remoteActions=Array.isArray(brain?.plan)?brain.plan.map(x=>x.action).filter(Boolean):[];
@@ -165,6 +166,7 @@
     const understood=brain?.response||('मैंने आपका उद्देश्य समझा: '+intent.category+' · लगभग '+intent.duration+' मिनट।');
     addTurn('assistant',understood+(plannerNote?'\n'+plannerNote:'')+(plan.steps.length?'\nमेरी योजना:\n'+plan.steps.map((s,i)=>(i+1)+'. '+s.agent+' — '+s.task).join('\n'):''));
     const actions=remoteActions.length?remoteActions:null;
+    planning=false;el('cmBrainState').textContent='● Ready';
     if(!actions&&!intent.makeVideo&&!intent.research&&!intent.script&&!intent.idea&&!intent.quality){
       addTurn('assistant','मैंने आपका निर्देश समझ लिया। इस काम के लिए अभी कोई सुरक्षित executable agent action नहीं चुना गया, इसलिए बिना जरूरी टूल के नकली परिणाम नहीं बनाऊँगा।');
       return;
