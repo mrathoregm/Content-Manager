@@ -135,6 +135,7 @@
   function installStageObserver(){
     const original=window.runCreatorAI;
     if(typeof original!=='function'||original.__cmObserved)return;
+    window.cmRunCreatorAI=original;
     const wrapped=async function(action,topic,excludeProviders=[]){
       const result=await original(action,topic,excludeProviders);
       if(result)await recordStage(action,topic,result);
