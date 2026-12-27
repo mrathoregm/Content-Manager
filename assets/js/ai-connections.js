@@ -111,6 +111,53 @@
     document.querySelectorAll('[data-delete-provider]').forEach(button=>button.onclick=()=>deleteProvider(button.dataset.deleteProvider));
     $('cmTestGemini').onclick=testGemini;
   }
+
+  function renderProviderList(){
+    if(!providerConfigs.length)return '<div class="connEmpty">अभी कोई API key सेव नहीं है। ऊपर से पहला provider जोड़ें।</div>';
+    return providerConfigs.map(item=>'<div class="connProviderRow"><div><b>'+escapeHtml(item.provider_id.toUpperCase())+' · Priority '+escapeHtml(item.priority)+'</b><small>'+escapeHtml(item.model||'Default model')+' · '+escapeHtml(item.masked_key||'••••')+' · Encrypted in Vault</small></div><button type="button" class="connDelete" data-delete-provider="'+escapeHtml(item.provider_id)+'">Remove</button></div>').join('');
+  }
+  function updateProviderFields(){
+    const provider=$('cmProviderSelect')?.value;
+    const model=$('cmProviderModel');
+    if(model)model.placeholder=provider==='openrouter'?'Required: provider/model-name':'Model ID (optional; provider default will be used)';
+  }
+  async function providerRequest(body){
+    const client=currentDb(),u=currentUser();if(!client||!u)throw new Error('पहले Content Manager में sign in करें।');
+    const {data,error}=await client.functions.invoke('manage-video-ai-keys',{body});
+    if(error)throw error;
+    if(data?.error)throw new Error(data.error);
+    return data?.data;
+  }
+  async function refreshProviderConfigs(){
+    const data=await providerRequest({action:'list'});
+    providerConfigs=Array.isArray(data)?data:[];
+  }
+  async function saveProvider(){
+    if(savingProvider)return;
+    const provider=$('cmProviderSelect')?.value;
+    const key=$('cmProviderKey')?.value?.trim()||'';
+    const model=$('cmProviderModel')?.value?.trim()||'';
+    const priority=Number($('cmProviderPriority')?.value||providerConfigs.length+1);
+    if(!key){const r=$('cmProviderSaveResult');r.style.display='block';r.className='connResult bad';r.textContent='पहले API key डालें।';return;}
+    if(provider==='openrouter'&&!model){const r=$('cmProviderSaveResult');r.style.display='block';r.className='connResult bad';r.textContent='OpenRouter के लिए Model ID जरूरी है।';return;}
+    if(!Number.isInteger(priority)||priority<1||priority>99){const r=$('cmProviderSaveResult');r.style.display='block';r.className='connResult bad';r.textContent='Priority 1 से 99 के बीच रखें।';return;}
+    savingProvider=true;render();
+    const status=$('cmProviderSaveResult');status.style.display='block';status.textContent='API key encrypted Vault में सुरक्षित की जा रही है…';
+    try{
+      const saved=await providerRequest({action:'save',provider_id:provider,api_key:key,model,priority});
+      $('cmProviderKey').value='';
+      await refreshProviderConfigs();render();
+      const message=$('cmProviderSaveResult');message.style.display='block';message.className='connResult ok';message.textContent='✓ '+String(saved?.provider_id||provider).toUpperCase()+' API key सुरक्षित सेव हो गई। कोई AI request या quota test नहीं चला।';
+    }catch(error){
+      const message=$('cmProviderSaveResult');message.style.display='block';message.className='connResult bad';message.textContent='Save नहीं हो पाया: '+String(error?.message||error);
+    }finally{savingProvider=false;const button=$('cmSaveProvider');if(button){button.disabled=false;button.textContent='Save API Key Securely';}}
+  }
+  async function deleteProvider(provider){
+    if(!window.confirm(provider.toUpperCase()+' की saved API key हटानी है?'))return;
+    try{await providerRequest({action:'delete',provider_id:provider});await refreshProviderConfigs();render();}
+    catch(error){const result=$('cmProviderSaveResult');result.style.display='block';result.className='connResult bad';result.textContent='Remove नहीं हो पाया: '+String(error?.message||error);}
+  }
+
   async function load(){
     const client=currentDb(),u=currentUser();if(!client||!u)return;
     try{
@@ -119,6 +166,7 @@
       const saved=data?.preferences?.api_connections;
       if(saved&&typeof saved==='object')state={...state,...saved};
     }catch(e){console.warn('Could not load API connection checklist:',e);}
+    try{await refreshProviderConfigs();}catch(e){console.warn("Could not load saved AI provider list:",e);}
     render();
   }
   async function persist(){
