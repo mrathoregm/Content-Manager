@@ -58,11 +58,11 @@
  async function generate(){
   if(busy)return;
   const text=$('vText')?.value?.trim()||'';
-  if(!text){status('पहले अपना voiceover script लिखें।','bad');return;}
-  if(!$('vRightsConfirm')?.checked){status('Generate करने से पहले script-rights confirmation tick करें।','bad');return;}
-  if(text.length>3000){status('Puter TTS की सीमा 3,000 characters है। Script छोटा करें या अलग clips बनाएँ।','bad');return;}
-  if(!window.puter?.ai?.txt2speech){status('Puter.js अभी load नहीं हुआ। Internet connection जाँचें और Retry करें।','bad');return;}
-  setBusy(true);status('Voice generate हो रही है… Puter sign-in माँगे तो अनुमति दें।');
+  if(!text){status('Enter your voiceover script first.','bad');return;}
+  if(!$('vRightsConfirm')?.checked){status('Confirm that you have the rights to use this script before generating audio.','bad');return;}
+  if(text.length>3000){status('Puter TTS supports up to 3,000 characters. Shorten the script or split it into clips.','bad');return;}
+  if(!window.puter?.ai?.txt2speech){status('Puter.js has not loaded. Check your internet connection and retry.','bad');return;}
+  setBusy(true);status('Generating voice… Complete Puter sign-in if prompted.');
   try{
    const p=provider(),m=moods[$('vMood').value]||moods.funny,voice=$('vVoice').value,opts={provider:p,voice};
    if(p==='openai'){
@@ -84,13 +84,13 @@
    const player=$('vPlayer');player.src=objectUrl;player.playbackRate=Number($('vSpeed').value||1.1);$('vAudioWrap').style.display='block';
    $('vGeneratedMeta').textContent=(p==='openai'?'OpenAI · gpt-4o-mini-tts':p==='elevenlabs'?'ElevenLabs · eleven_v3':'AWS Polly')+' · '+voice+' · '+(blob.size/1024).toFixed(0)+' KB';
    $('vUseNextJob').checked=true;
-   status('Voiceover तैयार है। Preview सुनें, speed adjust करें, फिर इसे अगले Video Job में जोड़ सकते हैं।','ok');
-  }catch(e){ready=null;status('Voiceover generate नहीं हो पाया। '+friendlyError(e)+' Retry दबाकर फिर कोशिश करें।','bad');}
+   status('Voiceover is ready. Preview it, adjust the speed, then attach it to the next video job.','ok');
+  }catch(e){ready=null;status('Voiceover generation failed. '+friendlyError(e)+' Retry दबाकर फिर कोशिश करें।','bad');}
   finally{setBusy(false);}
  }
  async function makeWav(blob,speed){
   const bytes=await blob.arrayBuffer(),AudioCtx=window.AudioContext||window.webkitAudioContext;
-  if(!AudioCtx||!window.OfflineAudioContext)throw new Error('इस browser में WAV speed conversion उपलब्ध नहीं है। MP3 डाउनलोड कर सकते हैं।');
+  if(!AudioCtx||!window.OfflineAudioContext)throw new Error('WAV speed conversion is not available in this browser. You can download the MP3 instead.');
   const ctx=new AudioCtx();let decoded;
   try{decoded=await ctx.decodeAudioData(bytes.slice(0));}finally{await ctx.close();}
   const rate=decoded.sampleRate,channels=Math.min(decoded.numberOfChannels,2),length=Math.max(1,Math.ceil(decoded.length/Math.max(.5,speed)));
@@ -107,7 +107,7 @@
   for(let i=0;i<samples.length;i++){const s=Math.max(-1,Math.min(1,samples[i]));view.setInt16(44+i*2,s<0?s*32768:s*32767,true);}return buffer;
  }
  function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);}
- async function downloadWav(){if(!ready)return;try{status('Selected speed पर WAV तैयार हो रही है…');const wav=await makeWav(ready.blob,Number($('vSpeed').value||1.1));download(wav,'creator-voiceover-'+Date.now()+'.wav');status('Speed-adjusted WAV डाउनलोड हो गई।','ok');}catch(e){status(friendlyError(e),'bad');}}
+ async function downloadWav(){if(!ready)return;try{status('Preparing WAV at the selected speed…');const wav=await makeWav(ready.blob,Number($('vSpeed').value||1.1));download(wav,'creator-voiceover-'+Date.now()+'.wav');status('The speed-adjusted WAV has been downloaded.','ok');}catch(e){status(friendlyError(e),'bad');}}
  async function getReadyAsset(){
   if(!ready||!$('vUseNextJob')?.checked)return null;
   const blob=await makeWav(ready.blob,Number($('vSpeed').value||1.1));
@@ -120,7 +120,7 @@
    '</style><div class=\"psCard\"><div class=\"psHead\"><div><div class=\"eyebrow\">CREATOR VOICE LAB · PUTER.JS</div><h3>AI Creator Voiceover Studio</h3></div><span class=\"pill\">No API key in app</span></div>'+
    '<p class=\"psSub\">Funny, comedy and creator-style voiceovers for Shorts / Reels. Generated audio can be attached to the next Video Job and merged by FFmpeg.</p>'+
    '<div class=\"vWarn\">Puter uses a user-pays model: each signed-in Puter account has a free allowance, then Puter may charge the account holder. This is not guaranteed unlimited ₹0 usage. OpenAI gpt-4o-mini-tts is scheduled for API shutdown on 6 Jan 2027.</div>'+
-   '<div class=\"psField\"><label for=\"vText\">Voiceover script (max 3,000 characters)</label><textarea id=\"vText\" maxlength=\"3000\" placeholder=\"अपना funny / comedy / creator-style script यहाँ लिखें…\"></textarea><span class=\"psHint\" id=\"vCharCount\">0 / 3000 characters</span></div>'+
+   '<div class=\"psField\"><label for=\"vText\">Voiceover script (max 3,000 characters)</label><textarea id=\"vText\" maxlength=\"3000\" placeholder=\"Enter your creator-style voiceover script here…\"></textarea><span class=\"psHint\" id=\"vCharCount\">0 / 3000 characters</span></div>'+
    '<div class=\"vGrid\" style=\"margin-top:10px\"><div class=\"psField\"><label for=\"vProvider\">Voice provider (via Puter)</label><select id=\"vProvider\"><option value=\"openai\">OpenAI · gpt-4o-mini-tts</option><option value=\"elevenlabs\">ElevenLabs · eleven_v3</option><option value=\"aws-polly\">Puter · AWS Polly Neural</option></select><span class=\"psHint\" id=\"vProviderHint\"></span></div><div class=\"psField\"><label for=\"vVoice\">Creator voice</label><select id=\"vVoice\"><option>Loading voices…</option></select></div>'+
    '<div class=\"psField\"><label for=\"vMood\">Voice Style / Mood</label><select id=\"vMood\"><option value=\"funny\">Funny & Energetic Reel Creator</option><option value=\"sarcastic\">Sarcastic & Taunting</option><option value=\"dramatic\">Dramatic & Shocked Storyteller</option><option value=\"hype\">Hype & Excited YouTuber</option><option value=\"calm\">Calm & Aesthetic Model Voice</option></select></div><div class=\"psField\"><label for=\"vCustomMood\">Custom mood direction (optional)</label><input id=\"vCustomMood\" maxlength=\"400\" placeholder=\"e.g. desi Haryanvi comic timing, playful pauses\"><span class=\"psHint\">Detailed custom instructions apply to OpenAI. ElevenLabs v3 uses the selected emotion tag and voice settings.</span></div></div>'+
    '<div class=\"psField\" style=\"margin-top:12px\"><label for=\"vSpeed\">Playback / export speed</label><div class=\"vRange\"><input id=\"vSpeed\" type=\"range\" min=\"0.8\" max=\"1.3\" step=\"0.05\" value=\"1.1\"><output id=\"vSpeedValue\">1.10x</output></div><span class=\"psHint\">Default 1.10x. WAV export and Video Job use this selected speed; MP3 download is the original generated audio.</span></div>'+
