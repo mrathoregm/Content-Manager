@@ -60,7 +60,7 @@
         <div class="brainLog" id="cmBrainLog" aria-live="polite"></div>
         <div class="brainComposer"><textarea id="cmBrainInput" rows="2" placeholder="जैसे: मेरे चैनल के लिए आज एक मजेदार हरियाणवी वीडियो बनाओ…"></textarea><button class="btn brainSend" id="cmBrainSend" type="button">Send ✦</button></div>
         <div class="brainProgress" id="cmBrainProgress"><i></i></div>
-        <div class="brainFoot">Core Intelligence आपके निर्देश, प्लान और मेमोरी को संभालता है। बाहरी AI केवल जरूरत पड़ने पर इस्तेमाल होते हैं। सार्वजनिक पोस्ट के लिए आपकी मंजूरी जरूरी रहेगी।</div>
+        <div class="brainFoot">Core Brain Producer है: Scout रिसर्च करेगा, Storysmith कहानी/स्क्रिप्ट, Studio प्रोडक्शन और Guardian जाँच/सुधार करेगा। ये अलग-अलग भूमिकाएँ हैं; अलग AI provider तभी माना जाएगा जब उसका connection test हो। निजी drafts अपने आप बन सकते हैं, लेकिन public publish और code deployment के लिए आपकी मंजूरी जरूरी है।</div>
       </div>`;
     hero.insertAdjacentElement('afterend',section);
     el('cmBrainSend').addEventListener('click',submit);
