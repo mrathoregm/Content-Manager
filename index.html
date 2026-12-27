@@ -750,7 +750,7 @@ $('appIconFile').onchange=async()=>{
   const ctx=canvas.getContext('2d');ctx.clearRect(0,0,512,512);ctx.drawImage(image,sx,sy,side,side,0,0,512,512);
   image.close?.();
   const png=await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('Could not prepare PNG image.')),'image/png'));
-  const {error}=await db.storage.from('app-assets').upload('app-icon.png',png,{contentType:'image/png',cacheControl:'3600',upsert:false});
+  const {error}=await db.storage.from('app-assets').upload('app-icon-v2.png',png,{contentType:'image/png',cacheControl:'3600',upsert:false});
   if(error)throw error;
   status.textContent='Icon saved. The installed app may take a little time to refresh its home-screen icon.';
   $('oneTimeAppIconCard').style.display='none';
