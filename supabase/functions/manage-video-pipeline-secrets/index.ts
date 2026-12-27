@@ -2,7 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
 const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json","Cache-Control":"no-store"}});
-const allowed=new Set(["tavily_api_key","serper_api_key","cloudinary_cloud_name","cloudinary_api_key","cloudinary_api_secret","cloudflare_account_id","cloudflare_api_token","pollinations_api_key","huggingface_token","pexels_api_key","pixabay_api_key","youtube_client_id","youtube_client_secret","meta_app_id","meta_app_secret"]);
+const allowed=new Set(["azure_speech_key","azure_speech_region","tavily_api_key","serper_api_key","cloudinary_cloud_name","cloudinary_api_key","cloudinary_api_secret","cloudflare_account_id","cloudflare_api_token","pollinations_api_key","huggingface_token","pexels_api_key","pixabay_api_key","youtube_client_id","youtube_client_secret","meta_app_id","meta_app_secret"]);
 
 Deno.serve(async(req:Request)=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors});

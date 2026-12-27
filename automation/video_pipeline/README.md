@@ -11,7 +11,7 @@ inputs, GitHub run metadata, or source code.
 2. Text script generation (Groq, OpenRouter Free, Gemini; one bounded repair).
 3. Still images for image scenes (Wikimedia Commons with a conservative license allow-list;
    original title-card fallback).
-4. Voiceover generation and ffprobe duration measurement.
+4. Voiceover generation: Microsoft Edge TTS (primary), Azure Speech F0 (optional secure key/region fallback), then gTTS; ffprobe measures each scene duration.
 5. Stock footage (Pexels/Pixabay if configured; otherwise animate a still).
 6. FFmpeg render, captions, CTA, handle watermark, optional Cloudinary preview.
 
