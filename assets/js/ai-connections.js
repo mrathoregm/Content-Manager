@@ -171,7 +171,7 @@
     const out=$('cmGeminiResult');
     if(!client||!u){out.style.display='block';out.className='connResult bad';out.textContent='पहले Content Manager में sign in करें।';return;}
     busy=true;render();
-    const result=$('cmGeminiResult');result.style.display='block';result.className='connResult';result.textContent='Gemini से सुरक्षित server-side test चल रहा है…';
+    const result=$('cmGeminiResult');result.style.display='block';result.className='connResult';result.textContent='AI Manager का authenticated queue test चल रहा है…';
     try{
       const {data,error}=await client.functions.invoke('creator-brain',{body:{
         message:'Connection health check. Reply briefly in Hindi and return an empty plan. Do not execute any creator action.',
@@ -192,7 +192,7 @@
       result.textContent=message.includes('missing_keys')||message.toLowerCase().includes('no ai provider')||message.toLowerCase().includes('could not reach a configured')
         ?'Gemini key अभी Supabase Edge Function Secrets में उपलब्ध नहीं मिली। कृपया GEMINI_API_KEY नाम और सही value जाँचें, फिर इसी बटन से दोबारा test करें।\n\nतकनीकी विवरण: '+message
         :'Test सफल नहीं हुआ। Gemini अभी connected नहीं माना जाएगा।\n\nतकनीकी विवरण: '+message;
-    }finally{busy=false;const button=$('cmTestGemini');if(button){button.disabled=false;button.textContent='Test Gemini connection';}}
+    }finally{busy=false;const button=$('cmTestGemini');if(button){button.disabled=false;button.textContent='Test Manager Queue';}}
   }
   function mount(){
     const root=$(rootId);if(!root)return;
