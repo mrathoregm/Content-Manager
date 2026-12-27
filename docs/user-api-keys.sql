@@ -67,3 +67,15 @@ select c.owner_id, c.secret_name, 'service', c.secret_id,
   repeat('•', greatest(4, least(12, length(coalesce(ds.decrypted_secret,''))-4))) || right(coalesce(ds.decrypted_secret,''),4), c.updated_at
 from private.video_pipeline_secret_configs c left join vault.decrypted_secrets ds on ds.id=c.secret_id
 on conflict (owner_id,provider_id) do update set key_type=excluded.key_type,vault_secret_id=excluded.vault_secret_id,masked_key=excluded.masked_key,updated_at=excluded.updated_at;
+
+
+-- Server-only listing for the unified API Vault. Returns masked metadata, never decrypted values.
+create or replace function public.list_user_api_keys(p_owner_id uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+begin
+  if coalesce(auth.jwt()->>'role','') <> 'service_role' then raise exception 'Service role only'; end if;
+  if p_owner_id is null or not exists(select 1 from public.creator_settings s where s.owner_id=p_owner_id) then raise exception 'Owner is not authorized'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('provider_id',k.provider_id,'key_type',k.key_type,'masked_key',k.masked_key,'updated_at',k.updated_at) order by k.key_type,k.provider_id) from public.user_api_keys k where k.owner_id=p_owner_id),'[]'::jsonb);
+end; $$;
+revoke all on function public.list_user_api_keys(uuid) from public, anon, authenticated;
+grant execute on function public.list_user_api_keys(uuid) to service_role;
