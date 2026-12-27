@@ -96,17 +96,25 @@
           </div>
           <div class="connNote">Voiceover Studio also supports Puter sign-in. Edge TTS and gTTS do not require an API key. Hugging Face access and free quotas depend on provider availability.</div>
           <div id="cmServiceResult" class="connResult" style="display:none"></div>
-          <div class="connNote"><b>Saved service credentials</b></div><div id="cmServiceList" class="connProviderList"><div class="connEmpty">Loading saved credentials…</div></div>
+          <div class="connNote"><b>Saved service credentials</b></div><div id="cmServiceList" class="connProviderList">${renderServiceList()}</div>
         </div>
       </div>`;
     const saveButton=$('cmSaveProvider'); if(saveButton)saveButton.onclick=saveProvider;
     const testButton=$('cmTestGemini'); if(testButton)testButton.onclick=testGemini;
     document.querySelectorAll('[data-save-service]').forEach(button=>button.onclick=()=>saveServiceSecret(button.dataset.saveService,button));
+    document.querySelectorAll('[data-remove-service]').forEach(button=>button.onclick=()=>removeServiceSecret(button.dataset.removeService));
     const providerSelect=$('cmProviderSelect'); if(providerSelect)providerSelect.onchange=updateProviderFields;
     updateProviderFields();
     document.querySelectorAll('[data-delete-provider]').forEach(button=>button.onclick=()=>deleteProvider(button.dataset.deleteProvider));
   }
 
+  function renderServiceList(){
+    if(!serviceSecrets.length)return '<div class="connEmpty">No additional service credentials saved yet.</div>';
+    return serviceSecrets.map(item=>{
+      const label=SERVICE_SECRETS.find(x=>x[0]===item.secret_name)?.[1]||item.secret_name;
+      return '<div class="connProviderRow"><div><b>'+escapeHtml(label)+'</b><small>'+escapeHtml(item.masked_key||'Saved securely')+'</small></div><button type="button" class="connDelete" data-remove-service="'+escapeHtml(item.secret_name)+'">Remove</button></div>';
+    }).join('');
+  }
   function renderProviderList(){
     if(!providerConfigs.length)return '<div class="connEmpty">No providers connected yet. Add your first provider above.</div>';
     return providerConfigs.map(item=>{let models=[];try{models=JSON.parse(item.model||'[]');}catch(_){models=[item.model].filter(Boolean);}if(!Array.isArray(models))models=[String(models)];return '<div class="connProviderRow"><div><b>'+escapeHtml(item.provider_id.toUpperCase())+' · Priority '+escapeHtml(item.priority)+'</b><small>'+escapeHtml(models.join(' → ')||'Default model')+' · '+escapeHtml(item.masked_key||'••••')+' · Encrypted in Vault</small></div><button type="button" class="connDelete" data-delete-provider="'+escapeHtml(item.provider_id)+'">Remove</button></div>';}).join('');
