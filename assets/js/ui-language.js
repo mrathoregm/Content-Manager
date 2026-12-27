@@ -295,6 +295,24 @@
     ["VOICE, MUSIC & SOUND PLAN","आवाज़, संगीत और साउंड प्लान"],
     ["No manual topic was supplied. Discover a current, relevant topic for a Hindi/Hinglish creator and Indian audience; choose a focused original angle and clearly identify the sources used.","कोई विषय नहीं दिया गया। हिंदी/हिंग्लिश क्रिएटर और भारतीय दर्शकों के लिए मौजूदा उपयुक्त विषय खोजें, मौलिक दृष्टिकोण चुनें और स्रोत स्पष्ट करें।"],
 
+
+    ["Optional — type your video idea or topic…","वैकल्पिक — अपना वीडियो आइडिया या विषय लिखें…"],
+    ["Channel comments","चैनल टिप्पणियाँ"],
+    ["Connect YouTube","YouTube जोड़ें"],
+    ["Connect Instagram","Instagram जोड़ें"],
+    ["Connect Facebook","Facebook जोड़ें"],
+    ["YouTube comments","YouTube टिप्पणियाँ"],
+    ["Instagram comments","Instagram टिप्पणियाँ"],
+    ["Facebook comments","Facebook टिप्पणियाँ"],
+    ["Check server preview","सर्वर प्रीव्यू देखें"],
+    ["Generate private video","निजी वीडियो बनाएँ"],
+    ["Edit script","स्क्रिप्ट संपादित करें"],
+    ["Private server preview loaded. Watch the full video before approval.","निजी सर्वर प्रीव्यू लोड हो गया। मंज़ूरी से पहले पूरा वीडियो देखें।"],
+    ["Waiting for a private server video job.","निजी सर्वर वीडियो जॉब की प्रतीक्षा है।"],
+    ["Your finished video is stored in private cloud storage. It appears here inside the app; no laptop file upload is required.","आपका तैयार वीडियो निजी क्लाउड स्टोरेज में रहेगा और ऐप में यहीं दिखेगा; लैपटॉप से फ़ाइल अपलोड करने की ज़रूरत नहीं है।"],
+    ["Free-tier generation permissions","फ्री-टियर जनरेशन की अनुमति"],
+    ["I confirm Cloudflare Workers AI free allocation is available and allow it for scene image generation.","मैं पुष्टि करता हूँ कि Cloudflare Workers AI का फ्री अलॉटमेंट उपलब्ध है और सीन इमेज बनाने की अनुमति देता हूँ।"],
+    ["I confirm my Gemini project is on the no-billing free tier.","मैं पुष्टि करता हूँ कि मेरा Gemini प्रोजेक्ट बिना बिलिंग वाले फ्री टियर पर है।"],
   ];
   const enToHi = new Map(pairs), hiToEn = new Map(pairs.map(([en,hi])=>[hi,en]));
   let language = 'en';
