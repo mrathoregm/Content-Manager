@@ -187,7 +187,7 @@
     const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
     for(const node of nodes){
       const raw=node.nodeValue||'',trimmed=raw.trim();if(!trimmed)continue;
-      const translated=map.get(trimmed);if(translated!==undefined)node.nodeValue=raw.replace(trimmed,translated);
+      const translated=map.get(trimmed);if(translated!==undefined&&translated!==trimmed)node.nodeValue=raw.replace(trimmed,translated);
     }
     root.querySelectorAll?.('[placeholder],[title],[aria-label]').forEach(el=>{
       for(const attr of ['placeholder','title','aria-label']){
