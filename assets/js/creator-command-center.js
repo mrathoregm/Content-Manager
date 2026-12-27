@@ -120,13 +120,15 @@
  async function invoke(fn,body){const c=dbClient(),u=activeUser();if(!c||!u)throw new Error('Sign in first');const {data,error}=await c.functions.invoke(fn,{body});if(error)throw error;if(data?.error)throw new Error(data.error);return data}
  async function loadVault(){
   serviceRows=[];
+  if(!dbClient()||!activeUser()){renderVault();return}
   try{
-   const c=dbClient();if(!c||!activeUser()){renderVault();return}
-   const {data,error}=await c.from('user_api_keys').select('provider_id,key_type,masked_key,updated_at').order('provider_id');
-   if(error)throw error;providerRows=data||[];
-  }catch(e){providerRows=[];console.warn('API key registry is not exposed through Data API yet:',e.message||e)}
-  try{const d=await invoke('manage-video-ai-keys',{action:'list'});serviceRows.push(...(Array.isArray(d?.data)?d.data:[]).map(x=>({...x,key_type:'text'})))}catch(_){}
-  try{const d=await invoke('manage-video-pipeline-secrets',{action:'list'});serviceRows.push(...(Array.isArray(d?.keys)?d.keys:[]).map(x=>({...x,provider_id:x.secret_name,key_type:'service'})))}catch(_){}
+   const registry=await invoke('manage-video-ai-keys',{action:'registry'});
+   providerRows=Array.isArray(registry?.data)?registry.data:[];
+  }catch(e){
+   providerRows=[];
+   try{const d=await invoke('manage-video-ai-keys',{action:'list'});serviceRows.push(...(Array.isArray(d?.data)?d.data:[]).map(x=>({...x,key_type:'text'})))}catch(_){}
+   try{const d=await invoke('manage-video-pipeline-secrets',{action:'list'});serviceRows.push(...(Array.isArray(d?.keys)?d.keys:[]).map(x=>({...x,provider_id:x.secret_name,key_type:'service'})))}catch(_){}
+  }
   renderVault();
  }
  function renderVault(){
