@@ -85,7 +85,7 @@
    $('vGeneratedMeta').textContent=(p==='openai'?'OpenAI · gpt-4o-mini-tts':p==='elevenlabs'?'ElevenLabs · eleven_v3':'AWS Polly')+' · '+voice+' · '+(blob.size/1024).toFixed(0)+' KB';
    $('vUseNextJob').checked=true;
    status('Voiceover is ready. Preview it, adjust the speed, then attach it to the next video job.','ok');
-  }catch(e){ready=null;status('Voiceover generation failed. '+friendlyError(e)+' Retry दबाकर फिर कोशिश करें।','bad');}
+  }catch(e){ready=null;status('Voiceover generation failed. '+friendlyError(e)+' Select Retry to try again.','bad');}
   finally{setBusy(false);}
  }
  async function makeWav(blob,speed){
