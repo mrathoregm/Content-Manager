@@ -49,6 +49,17 @@
   let savingProvider = false;
   let providerConfigs = [];
   const FREE_MODELS={gemini:['gemini-3.8-flash','gemini-3.6-flash','gemini-3.5-flash-lite','gemini-3.1-flash-lite'],groq:['openai/gpt-oss-120b','qwen/qwen3.8-27b','openai/gpt-oss-20b','llama-3.3-70b-versatile'],openrouter:['openrouter/free','deepseek/deepseek-r1:free','qwen/qwen-2.5-72b-instruct:free','meta-llama/llama-3.3-70b-instruct:free','nvidia/nemotron-3.5-super-vl:free','google/gemma-4-26b-a4b-it:free']};
+  const SERVICE_SECRETS=[
+    ['cloudflare_account_id','Cloudflare Account ID','text','Image generation'],
+    ['cloudflare_api_token','Cloudflare Workers AI Token','password','Image generation'],
+    ['pollinations_api_key','Pollinations API Key (optional)','password','Image generation'],
+    ['huggingface_token','Hugging Face Access Token','password','Video generation'],
+    ['azure_speech_key','Azure Speech Key','password','Voice generation'],
+    ['azure_speech_region','Azure Speech Region','text','Voice generation'],
+    ['tavily_api_key','Tavily Search API Key','password','Web research'],
+    ['serper_api_key','Serper API Key','password','Web research']
+  ];
+  let serviceSecrets=[];
   const escapeHtml = value => String(value??'').replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
 
   function currentUser(){ try { return typeof user !== 'undefined' ? user : window.user || null; } catch (_) { return window.user || null; } }
@@ -71,15 +82,28 @@
             <label class="wide">API Key<input id="cmProviderKey" class="connInput" type="password" autocomplete="new-password" placeholder="Paste provider API key here"></label>
             <label class="wide">Model IDs <span class="connOptional">(one model ID per line; listed order is fallback order)</span><textarea id="cmProviderModel" class="connInput" rows="5" autocomplete="off" placeholder="पहले मॉडल से शुरुआत होगी; failure/limit पर अगला मॉडल चलेगा।"></textarea><small class="connOptional">Suggested model IDs are prefilled. Keep the order you want to use.</small></label>
           </div>
-          <div class="connActions"><button class="btn primary" id="cmSaveProvider" type="button" ${savingProvider?'disabled':''}>${savingProvider?'Saving securely…':'Save API Key Securely'}</button></div>
+          <div class="connActions"><button class="btn primary" id="cmSaveProvider" type="button" ${savingProvider?'disabled':''}>${savingProvider?'Saving securely…':'Save API Key Securely'}</button><button class="btn secondary" id="cmTestGemini" type="button" ${busy?'disabled':''}>Test AI Connections</button></div>
           <div id="cmProviderSaveResult" class="connResult" style="display:none"></div>
           <div class="connNote"><b>Connected providers</b> · Set priority 1 for the primary provider, then add backup providers.</div>
           <div id="cmProviderList" class="connProviderList">${renderProviderList()}</div>
         </div>
 
         <div class="connCard"><div class="connTop"><div><h3>Web Research</h3><div class="connMeta">Separate from AI providers</div></div><span class="connStatus ok">Keyless search fallback in code</span></div><p class="connNote">Tavily keyless mode और Google News RSS source leads के रूप में इस्तेमाल होते हैं। ये AI agents नहीं हैं और social-platform trend rankings का प्रमाण नहीं हैं। जरूरत पड़ने पर TAVILY_API_KEY अलग server-side secret के रूप में जोड़ी जा सकती है। Web research हर task पर जरूरत के अनुसार होगी; permanent knowledge archive नहीं बनाया जाएगा।</p></div>
+
+        <div class="connCard" id="cmServiceConnections">
+          <div class="connTop"><div><h3>Connect Other AI Services</h3><div class="connMeta">Image · Video · Voice · Research</div></div><span class="connStatus">Secure credentials</span></div>
+          <p class="connNote">Add credentials for optional generation and research services. Keys are stored in Supabase Vault and are never exposed in browser storage. Saving a key does not run a generation request.</p>
+          <div class="connFormGrid">
+            ${SERVICE_SECRETS.map(item=>'<label>'+escapeHtml(item[1])+'<input class="connInput" id="cmSecret-'+item[0]+'" type="'+item[2]+'" autocomplete="off" placeholder="'+(item[2]==='password'?'Paste key here':'Enter value')+'"><small class="connOptional">'+escapeHtml(item[3])+'</small><button class="btn secondary" type="button" data-save-service="'+item[0]+'">Save securely</button></label>').join('')}
+          </div>
+          <div class="connNote">Voiceover Studio also supports Puter sign-in. Edge TTS and gTTS do not require an API key. Hugging Face access and free quotas depend on provider availability.</div>
+          <div id="cmServiceResult" class="connResult" style="display:none"></div>
+          <div class="connNote"><b>Saved service credentials</b></div><div id="cmServiceList" class="connProviderList"><div class="connEmpty">Loading saved credentials…</div></div>
+        </div>
       </div>`;
     const saveButton=$('cmSaveProvider'); if(saveButton)saveButton.onclick=saveProvider;
+    const testButton=$('cmTestGemini'); if(testButton)testButton.onclick=testGemini;
+    document.querySelectorAll('[data-save-service]').forEach(button=>button.onclick=()=>saveServiceSecret(button.dataset.saveService,button));
     const providerSelect=$('cmProviderSelect'); if(providerSelect)providerSelect.onchange=updateProviderFields;
     updateProviderFields();
     document.querySelectorAll('[data-delete-provider]').forEach(button=>button.onclick=()=>deleteProvider(button.dataset.deleteProvider));
@@ -94,6 +118,35 @@
     const provider=$('cmProviderSelect')?.value;
     const model=$('cmProviderModel');
     if(model){model.value=FREE_MODELS[provider].join('\n');model.placeholder='One model ID per line; first = highest priority';}
+  }
+  async function serviceRequest(body){
+    const client=currentDb(),u=currentUser();if(!client||!u)throw new Error('Sign in to your workspace first.');
+    const {data,error}=await client.functions.invoke('manage-video-pipeline-secrets',{body});
+    if(error)throw error;if(data?.error)throw new Error(data.error);return data;
+  }
+  async function refreshServiceSecrets(){
+    const data=await serviceRequest({action:'list'});serviceSecrets=Array.isArray(data.keys)?data.keys:[];
+    const box=$('cmServiceList');if(!box)return;
+    if(!serviceSecrets.length){box.innerHTML='<div class="connEmpty">No additional service credentials saved yet.</div>';return;}
+    box.innerHTML=serviceSecrets.map(item=>{
+      const label=SERVICE_SECRETS.find(x=>x[0]===item.secret_name)?.[1]||item.secret_name;
+      return '<div class="connProviderRow"><div><b>'+escapeHtml(label)+'</b><small>'+escapeHtml(item.masked_key||'Saved securely')+'</small></div><button type="button" class="connDelete" data-remove-service="'+escapeHtml(item.secret_name)+'">Remove</button></div>';
+    }).join('');
+    box.querySelectorAll('[data-remove-service]').forEach(button=>button.onclick=()=>removeServiceSecret(button.dataset.removeService));
+  }
+  async function saveServiceSecret(name,button){
+    const input=$('cmSecret-'+name),value=input?.value?.trim()||'',result=$('cmServiceResult');
+    if(!value){result.style.display='block';result.className='connResult bad';result.textContent='Enter a value first.';return;}
+    button.disabled=true;button.textContent='Saving…';
+    try{await serviceRequest({action:'save',secret_name:name,secret_value:value});input.value='';result.style.display='block';result.className='connResult ok';result.textContent='Saved '+name+' securely. No provider generation was triggered.';await refreshServiceSecrets();}
+    catch(error){result.style.display='block';result.className='connResult bad';result.textContent='Save failed: '+String(error?.message||error);}
+    finally{button.disabled=false;button.textContent='Save securely';}
+  }
+  async function removeServiceSecret(name){
+    if(!window.confirm('Remove '+name+' from secure storage?'))return;
+    const result=$('cmServiceResult');
+    try{await serviceRequest({action:'delete',secret_name:name});result.style.display='block';result.className='connResult ok';result.textContent='Removed '+name+' from secure storage.';await refreshServiceSecrets();}
+    catch(error){result.style.display='block';result.className='connResult bad';result.textContent='Remove failed: '+String(error?.message||error);}
   }
   async function providerRequest(body){
     const client=currentDb(),u=currentUser();if(!client||!u)throw new Error('Sign in to your workspace first.');
@@ -142,6 +195,7 @@
       if(saved&&typeof saved==='object')state={...state,...saved};
     }catch(e){console.warn('Could not load API connection checklist:',e);}
     try{await refreshProviderConfigs();}catch(e){console.warn("Could not load saved AI provider list:",e);}
+    try{await refreshServiceSecrets();}catch(e){console.warn('Could not load saved service credentials:',e);}
     render();
   }
   async function persist(){
