@@ -300,6 +300,16 @@ h1,h2,h3,.brand b{font-family:'Plus Jakarta Sans',sans-serif;letter-spacing:-.02
  .cm-studio-page-head{margin-bottom:9px!important}
 }
 
+
+/* Mobile first-screen spacing fix: remove stacked header whitespace */
+@media (max-width: 720px) {
+  .main { padding-top: 5px !important; }
+  .top { min-height: 36px !important; margin-bottom: 2px !important; }
+  .cm-studio-page-head { margin-top: 0 !important; margin-bottom: 7px !important; }
+  #cmCreatorStudio { gap: 10px !important; }
+  #cmCreatorStudio > .cm-shell-card:first-child { padding: 12px !important; }
+}
+
 </style></head>
 <body>
 <div class="shell"><aside class="side" id="side"><div class="brand"><div class="logo"><div class="cm-logo-wrap"><img class="cm-brand-image" src="./icon.svg?v=4" alt="Content Manager logo"></div></div><div><b>Content Manager</b><small>CREATOR COMMAND CENTER</small></div></div>
