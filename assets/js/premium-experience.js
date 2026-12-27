@@ -30,7 +30,7 @@ grant all on table public.user_api_keys to service_role;
 -- The browser receives masked metadata only; server-side Edge Functions write credentials.`;
   let activeMode = 'premium';
   let activeShell, classicShell, premiumShell, themeLink;
-  let holdTimer = 0, holdCard = null, contextTarget = null;
+  let holdTimer = 0, holdCard = null, contextTarget = null, holdStart = null;
   let swipeStart = null;
   const workspacePages = ['studio','review','channels','vault'];
 
@@ -191,6 +191,7 @@ grant all on table public.user_api_keys to service_role;
       if (!target) return;
       clearTimeout(holdTimer);
       holdCard = card;
+      holdStart = { x:event.clientX, y:event.clientY };
       holdTimer = window.setTimeout(() => {
         if (!holdCard) return;
         contextTarget = target;
@@ -203,8 +204,16 @@ grant all on table public.user_api_keys to service_role;
         }
       }, 500);
     }, { passive:true });
-    ['pointerup','pointercancel','pointerleave'].forEach(type => document.addEventListener(type, () => {
-      clearTimeout(holdTimer);
+    document.addEventListener('pointermove', event => {
+      if (!holdStart || !holdTimer) return;
+      if (Math.abs(event.clientX-holdStart.x)>12 || Math.abs(event.clientY-holdStart.y)>12) {
+        clearTimeout(holdTimer); holdTimer=0; holdStart=null;
+        if (holdCard) holdCard.classList.remove('long-press-active');
+        holdCard=null;
+      }
+    }, {passive:true});
+    ['pointerup','pointercancel'].forEach(type => document.addEventListener(type, () => {
+      clearTimeout(holdTimer); holdTimer=0; holdStart=null;
       if (holdCard && !$('quick-hold-menu')?.classList.contains('is-open')) {
         holdCard.classList.remove('long-press-active'); holdCard = null;
       }
