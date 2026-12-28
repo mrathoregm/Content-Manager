@@ -130,9 +130,9 @@
     const finalPack=state.steps.slice(0,4).map((item,i)=>'STEP 0'+(i+1)+' · '+STEPS[i].title+'\n'+(item.output||'Missing output')).join('\n\n');
     step.output='FINAL ASSEMBLY PACK\n'+finalPack+'\n\nQUALITY REVIEW\n'+quality+'\n\nCOPYRIGHT REVIEW\n'+rights;
    }else step.output=await executeAI(meta.action,context);
-   const requiresHumanScriptApproval=index===1&&!state.autoApprove;step.status=state.autoApprove||state.auto&&!requiresHumanScriptApproval?'done':'review';step.approvedAt=state.autoApprove||state.auto&&!requiresHumanScriptApproval?new Date().toISOString():null;step.updatedAt=new Date().toISOString();step.refine='';markDownstreamStale(index===2?3:index);
+   const requiresHumanScriptApproval=index===1&&!state.autoApprove;step.status=state.autoApprove||state.auto&&!requiresHumanScriptApproval?'done':'review';step.progress=100;step.message=step.status==='done'?'Completed and approved.':'Output ready — review, edit or approve.';step.approvedAt=state.autoApprove||state.auto&&!requiresHumanScriptApproval?new Date().toISOString():null;step.updatedAt=new Date().toISOString();step.refine='';markDownstreamStale(index===2?3:index);
    await persistState();
-  }catch(error){step.status='error';if(index===2)state.steps[3].status='error';await persistState().catch(()=>{});notify(error.message||'Step failed');}
+  }catch(error){step.status='error';step.progress=0;step.message='Failed: '+(error.message||'Unknown error')+' · Tap Run to retry.';step.updatedAt=new Date().toISOString();if(index===2){state.steps[3].status='idle';state.steps[3].message='Waiting for the Visuals stage.'}await persistState().catch(()=>{});notify(error.message||'Step failed');}
   finally{running=false;renderStudio()}
  }
  async function toggleAutoPilot(start){
