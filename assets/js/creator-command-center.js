@@ -59,7 +59,7 @@
   root.innerHTML=`
    <div class="cm-shell-card">
     <div class="cm-topic-panel"><div class="cm-topic-copy"><div class="eyebrow">OPTIONAL CREATOR INPUT</div><b>What would you like to create?</b><small>Leave this empty and AI will discover a relevant topic. Add your own idea whenever you want.</small></div><div class="cm-topic-field"><span aria-hidden="true">✦</span><input id="cmPipelineTopic" aria-label="Optional video idea or topic" placeholder="Optional — type your video idea or topic…" value="${esc(state.topic)}"></div><div class="cm-topic-meta"><span>Manual topic is optional</span><span class="cm-tag">${state.steps.filter(x=>x.status==='done').length}/5 Approved</span></div><label class="cm-auto-approve"><input id="cmAutoApprove" type="checkbox" ${state.autoApprove?'checked':''}> Auto-approve completed stages</label></div>
-    <div class="cm-step-index" style="margin-top:14px">${STEPS.map((s,i)=>`<button type="button" data-step-index="${i}" class="${i===state.active?'active':''}" style="--step:${s.color}"><b>0${i+1} · ${s.short}</b><small>${statusLabel(state.steps[i])}</small></button>`).join('')}</div>
+    <div class="cm-step-index" style="margin-top:14px">${STEPS.map((s,i)=>`<button type="button" data-step-index="${i}" class="${i===state.active?'active':''}" style="--step:${s.color}"><b>0${i+1} · ${s.short}</b><small>${statusLabel(state.steps[i])} · Run</small></button>`).join('')}</div>
    </div>
    <article class="cm-step-card" style="--step:${meta.color}">
     <div class="cm-step-top"><div><div class="eyebrow">STEP 0${state.active+1} / 05</div><h2>${meta.title}</h2><div class="muted" style="font-size:10px;margin-top:5px">${meta.hint}</div></div><span class="cm-step-status">${statusLabel(active)}</span></div>
