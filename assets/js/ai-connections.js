@@ -55,14 +55,17 @@
   let providerConfigs = [];
   const FREE_MODELS={gemini:['gemini-3.8-flash','gemini-3.6-flash','gemini-3.5-flash-lite','gemini-3.1-flash-lite'],groq:['openai/gpt-oss-120b','qwen/qwen3.8-27b','openai/gpt-oss-20b','llama-3.3-70b-versatile'],openrouter:['openrouter/free','deepseek/deepseek-r1:free','qwen/qwen-2.5-72b-instruct:free','meta-llama/llama-3.3-70b-instruct:free','nvidia/nemotron-3.5-super-vl:free','google/gemma-4-26b-a4b-it:free']};
   const SERVICE_SECRETS=[
-    ['cloudflare_account_id','Cloudflare Account ID','text','Image generation'],
-    ['cloudflare_api_token','Cloudflare Workers AI Token','password','Image generation'],
-    ['pollinations_api_key','Pollinations API Key (optional)','password','Image generation'],
-    ['huggingface_token','Hugging Face Access Token','password','Video generation'],
-    ['azure_speech_key','Azure Speech Key','password','Voice generation'],
-    ['azure_speech_region','Azure Speech Region','text','Voice generation'],
-    ['tavily_api_key','Tavily Search API Key','password','Web research'],
-    ['serper_api_key','Serper API Key','password','Web research']
+    ['tavily_api_key','Tavily Search API Key','password','Web research · optional search enhancement'],
+    ['serper_api_key','Serper API Key','password','Web research · optional Google results fallback'],
+    ['cloudflare_account_id','Cloudflare Account ID','text','Image generation · required with Workers AI token'],
+    ['cloudflare_api_token','Cloudflare Workers AI Token','password','Image generation · optional free-allocation FLUX'],
+    ['azure_speech_key','Azure Speech Key','password','Voice generation · optional fallback'],
+    ['azure_speech_region','Azure Speech Region','text','Voice generation · required with Speech key'],
+    ['pexels_api_key','Pexels API Key','password','Stock video · worker integration'],
+    ['pixabay_api_key','Pixabay API Key','password','Stock video · worker integration'],
+    ['cloudinary_cloud_name','Cloudinary Cloud Name','text','Preview storage · optional'],
+    ['cloudinary_api_key','Cloudinary API Key','password','Preview storage · optional'],
+    ['cloudinary_api_secret','Cloudinary API Secret','password','Preview storage · optional']
   ];
   let serviceSecrets=[];
   const escapeHtml = value => String(value??'').replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
@@ -97,15 +100,15 @@
           <div class="connTop"><div><h3>Connect Other AI Services</h3><div class="connMeta">Image · Video · Voice · Research</div></div><span class="connStatus">Secure credentials</span></div>
           <p class="connNote">Add credentials for optional generation and research services. Keys are stored in Supabase Vault and are never exposed in browser storage. Saving a key does not run a generation request.</p>
           <div class="connCapabilities">
-            <div><b>Image generation</b><small>Cloudflare FLUX.1-schnell · Active worker option</small><small>Pollinations · Credential slot added; automatic adapter pending</small></div>
-            <div><b>Video generation</b><small>Hugging Face LTX Video Fast · Current embed/manual workflow</small><small>Automatic API generation adapter pending</small></div>
+            <div><b>Image generation</b><small>Cloudflare FLUX.1-schnell · Active worker option</small><small>Pollinations · not wired into the active worker</small></div>
+            <div><b>Stock video & preview storage</b><small>Pexels / Pixabay · optional stock-video sources</small><small>Cloudinary · optional hosted preview; free credits are limited</small></div>
             <div><b>Voice generation</b><small>Puter TTS · OpenAI, ElevenLabs and AWS Polly options in Voiceover Studio</small><small>Azure Speech · Worker fallback · Edge TTS / gTTS need no key</small><small>Kokoro WASM · Integration pending</small></div>
             <div><b>Web research</b><small>Tavily and Serper · Optional API credentials</small><small>Keyless research fallback remains available</small></div>
           </div>
           <div class="connFormGrid">
             ${SERVICE_SECRETS.map(item=>'<label>'+escapeHtml(item[1])+'<input class="connInput" id="cmSecret-'+item[0]+'" type="'+item[2]+'" autocomplete="off" placeholder="'+(item[2]==='password'?'Paste key here':'Enter value')+'"><small class="connOptional">'+escapeHtml(item[3])+'</small><button class="btn secondary" type="button" data-save-service="'+item[0]+'">Save securely</button></label>').join('')}
           </div>
-          <div class="connNote">Cloudflare FLUX is used by the current image worker only when the free-allocation confirmation is enabled. Pollinations and Hugging Face keys can be stored securely, but their automatic generation adapters are still pending. Voiceover Studio supports Puter sign-in; Edge TTS and gTTS do not require an API key.</div>
+          <div class="connNote">Only add keys for services used by the active worker. Cloudflare FLUX requires explicit free-allocation confirmation. Azure is an optional voice fallback; Edge TTS and gTTS need no key. Pexels/Pixabay provide stock-video assets, not AI-generated video. Cloudinary is optional and consumes its free-plan credits. Pollinations and Hugging Face automatic adapters are not active, so no key is requested for them.</div>
           <div id="cmServiceResult" class="connResult" style="display:none"></div>
           <div class="connNote"><b>Saved service credentials</b></div><div id="cmServiceList" class="connProviderList">${renderServiceList()}</div>
         </div>
