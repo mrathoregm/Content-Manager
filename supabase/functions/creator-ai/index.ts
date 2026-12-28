@@ -50,7 +50,8 @@ async function runTrendResearchInBackground(args: {
     }).filter((item) => item.title && item.url);
     let sectionTitle = "creator video";
     try { sectionTitle = String(JSON.parse(siteContext)?.page_title || sectionTitle); } catch {}
-    const autoDiscover = /AI_AUTO_DISCOVER|no manual topic|auto.?discover/i.test(topic);\n    const query = [autoDiscover ? "India creator trends short video topics YouTube Instagram Facebook" : topic, niche, sectionTitle, "India"].filter(Boolean).join(" ").slice(0, 220);
+    const autoDiscover = /AI_AUTO_DISCOVER|no manual topic|auto.?discover/i.test(topic);
+    const query = [autoDiscover ? "India creator trends short video topics YouTube Instagram Facebook" : topic, niche, sectionTitle, "India"].filter(Boolean).join(" ").slice(0, 220);
     const feedUrl = "https://news.google.com/rss/search?q=" + encodeURIComponent(query) + "&hl=en-IN&gl=IN&ceid=IN:en";
     // Run RSS and Tavily together; the slowest search no longer blocks the other.
     const [rssResult, tavilyResult] = await Promise.all([
