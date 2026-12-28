@@ -220,49 +220,46 @@ Deno.serve(async (req: Request) => {
     };
     const query = [topic, niche, sectionTitle, actionTerms[action] || "", "India"].filter(Boolean).join(" ").slice(0, 220);
     const feedUrl = "https://news.google.com/rss/search?q=" + encodeURIComponent(query) + "&hl=en-IN&gl=IN&ceid=IN:en";
-    let xml = "";
-    try {
-      const response = await fetch(feedUrl, { headers: { "User-Agent": "ContentManagerCreatorResearch/1.0" }, signal: AbortSignal.timeout(10000) });
-      if (response.ok) xml = await response.text();
-    } catch (error) { console.warn("Topic-specific research feed unavailable:", String(error)); }
-    const topicTokens = topic.toLowerCase().split(/[^a-z0-9\u0900-\u097f]+/).filter((word) => word.length >= 3);
+    // Run current-news RSS and Tavily together instead of serially.
+    const [xml, tavilyResearchSources] = await Promise.all([
+      (async () => {
+        try {
+          const response = await fetch(feedUrl, { headers: { "User-Agent": "ContentManagerCreatorResearch/1.0" }, signal: AbortSignal.timeout(6500) });
+          return response.ok ? await response.text() : "";
+        } catch (error) { console.warn("Topic-specific research feed unavailable:", String(error)); return ""; }
+      })(),
+      (async () => {
+        if (/trend_research:/i.test(topic)) return [];
+        try {
+          const tavilyHeaders: Record<string,string> = { "Content-Type": "application/json" };
+          const tavilyKey = Deno.env.get("TAVILY_API_KEY");
+          if (tavilyKey) tavilyHeaders["Authorization"] = "Bearer " + tavilyKey;
+          else tavilyHeaders["X-Tavily-Access-Mode"] = "keyless";
+          const response = await fetch("https://api.tavily.com/search", {
+            method: "POST", headers: tavilyHeaders,
+            body: JSON.stringify({ query, search_depth: "basic", topic: "general", max_results: 4, include_answer: false, include_raw_content: false }),
+            signal: AbortSignal.timeout(6500),
+          });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok || !Array.isArray(data.results)) return [];
+          return data.results.filter((item:any) => item && typeof item.title === "string" && typeof item.url === "string")
+            .map((item:any) => ({ title:item.title, url:item.url, published:item.published_date||"", content:String(item.content||"").slice(0,600), source_type:"web_search" }))
+            .slice(0,4);
+        } catch (error) { console.warn("Tavily research search failed:", String(error)); return []; }
+      })(),
+    ]);
+    const topicTokens = topic.toLowerCase().split(/[^a-z0-9\\u0900-\\u097f]+/).filter((word) => word.length >= 3);
     const freshCutoff = Date.now() - 90 * 24 * 60 * 60 * 1000;
     const relevantItems = parseFeed(xml).filter((item) => {
       const title = item.title.toLowerCase();
       const relevant = !topicTokens.length || topicTokens.some((word) => title.includes(word));
       const publishedAt = Date.parse(item.published);
       return relevant && (!Number.isFinite(publishedAt) || publishedAt >= freshCutoff);
-    }).slice(0, 10);
+    }).slice(0, 6);
     const rssResearchSources = relevantItems.map((item) => ({ title: item.title, url: item.url, published: item.published, content: "", source_type: "news_rss" }));
-    let tavilyResearchSources: Array<{title:string;url:string;published?:string;content:string;source_type:string}> = [];
-    let tavilyResearchText = "";
-    // Reuse the earlier Scout research during a full workflow to avoid duplicate searches.
-    if (!/trend_research:/i.test(topic)) {
-      try {
-        const tavilyHeaders: Record<string,string> = { "Content-Type": "application/json" };
-        const tavilyKey = Deno.env.get("TAVILY_API_KEY");
-        if (tavilyKey) tavilyHeaders["Authorization"] = "Bearer " + tavilyKey;
-        else tavilyHeaders["X-Tavily-Access-Mode"] = "keyless";
-        const tavilyResponse = await fetch("https://api.tavily.com/search", {
-          method: "POST",
-          headers: tavilyHeaders,
-          body: JSON.stringify({ query, search_depth: "basic", topic: "general", max_results: 6, include_answer: false, include_raw_content: false }),
-          signal: AbortSignal.timeout(12000),
-        });
-        const tavilyData = await tavilyResponse.json().catch(() => ({}));
-        if (tavilyResponse.ok && Array.isArray(tavilyData.results)) {
-          tavilyResearchSources = tavilyData.results
-            .filter((item:any) => item && typeof item.title === "string" && typeof item.url === "string")
-            .map((item:any) => ({ title:item.title, url:item.url, published:item.published_date||"", content:String(item.content||"").slice(0,700), source_type:"web_search" }))
-            .slice(0,6);
-          tavilyResearchText = tavilyResearchSources.length
-            ? "GENERAL WEB SEARCH RESULTS (Tavily; use as source leads, verify claims and cite exact URLs):\\n" + tavilyResearchSources.map(item => "- " + item.title + " | " + item.url + " | " + (item.published||"date not supplied") + " | " + item.content).join("\\n")
-            : "";
-        } else {
-          console.warn("Tavily research search unavailable; retaining RSS context:", tavilyData?.detail || tavilyData?.message || tavilyResponse.status);
-        }
-      } catch (error) { console.warn("Tavily research search failed; retaining RSS context:", String(error)); }
-    }
+    const tavilyResearchText = tavilyResearchSources.length
+      ? "GENERAL WEB SEARCH RESULTS (Tavily; use as source leads, verify claims and cite exact URLs):\\n" + tavilyResearchSources.map(item => "- " + item.title + " | " + item.url + " | " + (item.published||"date not supplied") + " | " + item.content).join("\\n")
+      : "";
     const allResearchSources = [...tavilyResearchSources, ...rssResearchSources].filter((item,index,all) => all.findIndex(other => other.url === item.url) === index);
     researchSources = allResearchSources.map((item) => ({ title: item.title, url: item.url, published: item.published }));
     const rssResearchText = rssResearchSources.length
@@ -311,6 +308,8 @@ Deno.serve(async (req: Request) => {
     generationConfig,
     validate: (candidate) => validateVideoAgentOutput(action,candidate),
     excludeProviders: Array.isArray(body.exclude_providers) ? body.exclude_providers.map(String).slice(0,12) : [],
+    maxProviders: 3,
+    timeoutMs: action === 'trend_research' ? 8000 : 14000,
   });
 
   } catch (error) {
