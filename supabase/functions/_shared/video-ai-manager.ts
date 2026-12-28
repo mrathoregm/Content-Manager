@@ -88,7 +88,7 @@ async function callProvider(provider: Provider, systemInstruction: string, promp
   if (generationConfig.responseMimeType === "application/json") body.response_format = { type: "json_object" };
   const response = await fetch((provider.baseUrl || "") + "/chat/completions", {
     method: "POST", headers: { "Authorization": "Bearer " + provider.key, "Content-Type": "application/json" },
-    body: JSON.stringify(body), signal: AbortSignal.timeout(28000)
+    body: JSON.stringify(body), signal: AbortSignal.timeout(timeoutMs)
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data?.error?.message || provider.id + " HTTP " + response.status);
@@ -114,7 +114,7 @@ export async function generateWithProviderChain(request: VideoAIRequest): Promis
           "\n\nRepair it. Return the complete corrected answer only. Do not invent facts, sources, rights or capabilities.\n\nORIGINAL TASK:\n" +
           request.prompt + "\n\nYOUR PREVIOUS RESPONSE:\n" + result.text;
         try {
-          result = await callProvider(provider, request.systemInstruction, repairPrompt, request.generationConfig || {});
+          result = await callProvider(provider, request.systemInstruction, repairPrompt, request.generationConfig || {}, request.timeoutMs || 28000);
           issue = request.validate?.(result.text) || null;
         } catch (repairError) { issue = "Self-correction failed: " + String(repairError); }
       }
