@@ -258,7 +258,7 @@ Deno.serve(async (req: Request) => {
     }).slice(0, 6);
     const rssResearchSources = relevantItems.map((item) => ({ title: item.title, url: item.url, published: item.published, content: "", source_type: "news_rss" }));
     const tavilyResearchText = tavilyResearchSources.length
-      ? "GENERAL WEB SEARCH RESULTS (Tavily; use as source leads, verify claims and cite exact URLs):\\n" + tavilyResearchSources.map(item => "- " + item.title + " | " + item.url + " | " + (item.published||"date not supplied") + " | " + item.content).join("\\n")
+      ? "GENERAL WEB SEARCH RESULTS (Tavily; use as source leads, verify claims and cite exact URLs):\\n" + tavilyResearchSources.map((item:any) => "- " + item.title + " | " + item.url + " | " + (item.published||"date not supplied") + " | " + item.content).join("\\n")
       : "";
     const allResearchSources = [...tavilyResearchSources, ...rssResearchSources].filter((item,index,all) => all.findIndex(other => other.url === item.url) === index);
     researchSources = allResearchSources.map((item) => ({ title: item.title, url: item.url, published: item.published }));
