@@ -310,6 +310,59 @@ h1,h2,h3,.brand b{font-family:'Plus Jakarta Sans',sans-serif;letter-spacing:-.02
   #cmCreatorStudio > .cm-shell-card:first-child { padding: 12px !important; }
 }
 
+
+/* Official responsive header: keep brand left and controls aligned right */
+.top{display:flex!important;flex-flow:row nowrap!important;justify-content:space-between!important;align-items:center!important;gap:12px!important;min-height:42px!important;margin:0 0 8px!important}
+.top>div:first-child{display:flex!important;align-items:center!important;gap:8px!important;flex:1 1 auto!important;min-width:0!important}
+.cm-top-brand{display:flex!important;align-items:center!important;gap:8px!important;min-width:0!important}
+.cm-top-brand-mark{width:34px!important;height:34px!important;flex:0 0 34px!important;border-radius:10px!important;padding:3px!important}
+.cm-top-brand-mark img{width:100%!important;height:100%!important;object-fit:contain!important;border-radius:7px!important}
+.cm-top-brand-word{display:flex!important;flex-direction:column!important;align-items:flex-start!important;gap:3px!important;min-width:0!important;line-height:1!important;white-space:nowrap!important}
+.cm-top-brand-word strong{display:block!important;font:800 15px/1 'Plus Jakarta Sans',sans-serif!important;letter-spacing:-.45px!important;background:linear-gradient(95deg,#f5f6ff,#c8d0ff 60%,#83e8df)!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent!important}
+.cm-top-brand-word small{display:block!important;margin:0!important;font-size:6px!important;line-height:1.2!important;letter-spacing:1.25px!important;color:#91a0bf!important}
+.topright{display:flex!important;flex:0 0 auto!important;flex-flow:row nowrap!important;align-items:center!important;justify-content:flex-end!important;gap:8px!important;min-width:0!important}
+.uiLanguageWrap{display:flex!important;flex:0 0 auto!important;align-items:center!important;gap:5px!important;white-space:nowrap!important}
+.uiLanguageWrap>span{font-size:9px!important}
+.uiLanguageWrap select{width:auto!important;max-width:92px!important;min-height:34px!important;padding:6px 8px!important}
+.userchip{display:flex!important;flex:0 0 36px!important;width:36px!important;height:36px!important;min-width:36px!important;padding:3px!important;align-items:center!important;justify-content:center!important;border-radius:50%!important}
+.userchip .avatar{width:28px!important;height:28px!important}
+.userchip #userLabel,.userchip>span[aria-hidden="true"]{display:none!important}
+.brand b{font-size:14px!important;letter-spacing:-.35px!important}
+.brand small{font-size:7px!important;letter-spacing:1.4px!important}
+.main{padding-top:10px!important}
+.cm-studio-page-head{margin:0 0 7px!important}
+.cm-studio-page-head h1{margin:0!important;line-height:1.15!important}
+#cmCreatorStudio{margin-top:0!important}
+@media(min-width:721px){
+ .top{margin-bottom:9px!important}
+ .main{padding-top:15px!important}
+ .cm-top-brand-word strong{font-size:16px!important}
+}
+@media(max-width:720px){
+ .main{padding:5px 12px calc(82px + env(safe-area-inset-bottom))!important}
+ .top{flex-wrap:nowrap!important;min-height:36px!important;margin:0 0 5px!important;gap:6px!important}
+ .top>div:first-child{gap:5px!important}
+ #globalBack{width:30px!important;height:30px!important;min-width:30px!important;flex:0 0 30px!important}
+ .hamb{width:30px!important;height:30px!important;min-width:30px!important;flex:0 0 30px!important}
+ .cm-top-brand{gap:6px!important}
+ .cm-top-brand-mark{width:29px!important;height:29px!important;flex-basis:29px!important;border-radius:8px!important;padding:2px!important}
+ .cm-top-brand-word strong{font-size:12px!important;letter-spacing:-.3px!important}
+ .cm-top-brand-word small{font-size:5px!important;letter-spacing:.8px!important}
+ .topright{gap:5px!important;flex-wrap:nowrap!important}
+ .uiLanguageWrap>span{display:none!important}
+ .uiLanguageWrap select{max-width:72px!important;min-height:30px!important;padding:4px 5px!important;font-size:9px!important}
+ .userchip{width:31px!important;height:31px!important;min-width:31px!important;flex-basis:31px!important}
+ .userchip .avatar{width:24px!important;height:24px!important}
+ .cm-studio-page-head{margin:0 0 5px!important;align-items:center!important}
+ .cm-studio-page-head h1{font-size:21px!important}
+ #cmCreatorStudio{gap:8px!important}
+}
+@media(max-width:360px){
+ .cm-top-brand-word strong{font-size:11px!important}
+ .cm-top-brand-word small{letter-spacing:.55px!important}
+ .uiLanguageWrap select{max-width:65px!important}
+}
+
 </style></head>
 <body>
 <div class="shell"><aside class="side" id="side"><div class="brand"><div class="logo"><div class="cm-logo-wrap"><img class="cm-brand-image" src="./icon.svg?v=4" alt="Content Manager logo"></div></div><div><b>Content Manager</b><small>CREATOR COMMAND CENTER</small></div></div>
@@ -320,8 +373,8 @@ h1,h2,h3,.brand b{font-family:'Plus Jakarta Sans',sans-serif;letter-spacing:-.02
 <button data-page="vault"><span class="ico">04</span>API Vault & Settings</button>
 </nav>
 <div class="sidefoot"><div class="quota"><b>✦ Free-first studio</b><p>Designed to stay within free tiers. Paid APIs and unapproved actions stay disabled.</p></div></div></aside><div id="sideBackdrop" aria-hidden="true"></div>
-<main class="main"><header class="top"><div style="display:flex;align-items:center;gap:10px"><button class="iconbtn" id="globalBack" type="button" aria-label="Go back" title="Go back" disabled>←</button><button class="iconbtn hamb" id="hamb" aria-label="Open navigation">☰</button><div class="cm-top-brand"><span class="cm-top-brand-mark"><img src="./icon.svg?v=4" alt="Content Manager logo"></span><span class="cm-top-brand-word"><span>CONTENT</span><strong>MANAGER</strong><small>CREATOR COMMAND CENTER</small></span></div></div><div class="topright"><label class="uiLanguageWrap" for="uiLanguageSelect"><span>Language</span><select id="uiLanguageSelect" aria-label="Interface language"><option value="en">English</option><option value="hi">हिन्दी</option></select></label><div class="accountWrap"><button class="userchip" id="accountChip" type="button" aria-expanded="false" aria-controls="accountMenu"><div class="avatar" id="avatar">C</div><span id="userLabel">My Studio</span><span aria-hidden="true">⌄</span></button><div class="accountMenu" id="accountMenu"><div class="accountMenuHead"><div class="avatar" id="menuAvatar" style="width:42px;height:42px">C</div><div><b id="menuName">My Creator Account</b><small id="menuEmail">Sign-in email</small></div></div><div class="accountMeta"><div><span>Account status</span><b id="menuVerified">Checking…</b></div><div><span>Member since</span><b id="menuCreated">—</b></div></div><div class="accountMenuActions"><button class="btn" id="openMyAccount" type="button">Settings</button><button class="btn secondary" id="menuSignOut" type="button">Sign out</button></div></div></div></div></header>
-<section class="section active" id="page-overview"><div class="head"><div><div class="eyebrow">YOUR CREATOR ECOSYSTEM</div><h1>Good to see you again.</h1><p>Choose a category and let AI prepare the research, script, sound direction and production plan.</p></div></div>
+<main class="main"><header class="top"><div style="display:flex;align-items:center;gap:10px"><button class="iconbtn" id="globalBack" type="button" aria-label="Go back" title="Go back" disabled>←</button><button class="iconbtn hamb" id="hamb" aria-label="Open navigation">☰</button><div class="cm-top-brand"><span class="cm-top-brand-mark"><img src="./icon.svg?v=4" alt="Content Manager logo"></span><span class="cm-top-brand-word"><strong>Content Manager</strong><small>CREATOR COMMAND CENTER</small></span></div></div><div class="topright"><label class="uiLanguageWrap" for="uiLanguageSelect"><span>Language</span><select id="uiLanguageSelect" aria-label="Interface language"><option value="en">English</option><option value="hi">हिन्दी</option></select></label><div class="accountWrap"><button class="userchip" id="accountChip" type="button" aria-expanded="false" aria-controls="accountMenu"><div class="avatar" id="avatar">C</div><span id="userLabel">My Studio</span><span aria-hidden="true">⌄</span></button><div class="accountMenu" id="accountMenu"><div class="accountMenuHead"><div class="avatar" id="menuAvatar" style="width:42px;height:42px">C</div><div><b id="menuName">My Creator Account</b><small id="menuEmail">Sign-in email</small></div></div><div class="accountMeta"><div><span>Account status</span><b id="menuVerified">Checking…</b></div><div><span>Member since</span><b id="menuCreated">—</b></div></div><div class="accountMenuActions"><button class="btn" id="openMyAccount" type="button">Settings</button><button class="btn secondary" id="menuSignOut" type="button">Sign out</button></div></div></div></div></header>
+<section class="section" id="page-overview"><div class="head"><div><div class="eyebrow">YOUR CREATOR ECOSYSTEM</div><h1>Good to see you again.</h1><p>Choose a category and let AI prepare the research, script, sound direction and production plan.</p></div></div>
 <div class="hero"><div class="heroIn"><div class="eyebrow">✦ YOUR CREATOR COMMAND CENTER</div><h2>AI Video Studio</h2><p>Select a category. AI will prepare research, ideas, scripts, captions, sound direction and an edit plan. Review the final video before approval.</p><div class="actions"><button class="btn" onclick="navigate('ideas')">✦ Create video</button><button class="btn secondary" onclick="navigate('production')">Open Video Studio</button></div><div class="heroVisual" aria-hidden="true"><div class="visualGlow"></div><div class="visualOrbit orbitA"></div><div class="visualOrbit orbitB"></div><div class="previewWindow"><div class="previewTop"><span></span><span></span><span></span><b>CREATOR STUDIO</b></div><div class="previewCanvas"><div class="previewPlay">▶</div><div class="previewCaption">YOUR NEXT<br><strong>BIG STORY</strong></div><div class="previewWave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div><div class="previewFooter"><span>✦ AI STORYBOARD</span><span>9:16 · READY</span></div></div><div class="floatChip chipTop"><span>✦</span> AI WORKFLOW <b>ACTIVE</b></div><div class="floatChip chipBottom"><span>◉</span> CREATIVE CONTROL <b>100%</b></div></div></div></div>
 <div class="card" style="margin-bottom:17px;background:linear-gradient(120deg,#1b2848,#28204b 55%,#123c46)"><div class="cardtitle"><h3>✦ Create a video</h3><span>AI Autopilot</span></div><p class="muted" style="font-size:11px;line-height:1.6">Choose a category. AI will select the most suitable format and prepare the content.</p><button class="btn" type="button" onclick="navigate('ideas')">✦ Start creating</button></div>
 <div class="card" style="margin-bottom:17px"><div class="cardtitle"><h3>✦ Your creator pipeline</h3><span>End-to-end workflow</span></div><div class="pipeline"><div><b>01 · Discover</b><small>Trends, memes & sounds</small></div><div><b>02 · Create</b><small>Stories & episodes</small></div><div><b>03 · Produce</b><small>Video, voice & edit</small></div><div><b>04 · Review</b><small>Your approval</small></div><div><b>05 · Grow</b><small>Publish & analytics</small></div></div></div><div class="stats"><div class="card"><div class="stathead">Saved ideas <span class="sicon c1">✧</span></div><div class="num" id="statIdeas">—</div><div class="sub">Your creative pipeline</div></div><div class="card"><div class="stathead">Drafts <span class="sicon c2">▤</span></div><div class="num" id="statDrafts">—</div><div class="sub">Content in progress</div></div><div class="card"><div class="stathead">Scheduled <span class="sicon c3">▦</span></div><div class="num" id="statScheduled">—</div><div class="sub">Ready for your calendar</div></div><div class="card"><div class="stathead">Connected channels <span class="sicon c4">◎</span></div><div class="num" id="statChannels">0<span style="font-size:12px;color:#8290ad"> / 3</span></div><div class="sub">Official connections only</div></div></div>
