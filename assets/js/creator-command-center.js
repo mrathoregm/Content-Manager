@@ -115,7 +115,7 @@
   if(running)return;const step=state.steps[index],meta=STEPS[index];
   const topicBrief=state.topic.trim()||'No manual topic was supplied. Discover a current, relevant topic for a Hindi/Hinglish creator and Indian audience; choose a focused original angle and clearly identify the sources used.';
   if(index>0&&state.steps.slice(0,index).some(previous=>previous.status!=='done')){notify('Approve previous steps first');return}
-  running=true;step.status='running';renderStudio();
+  running=true;step.status='running';if(index===0)step.output='Searching current India-facing trends and source signals…';renderStudio();
   try{
    const context='CREATOR TOPIC: '+topicBrief+'\nCURRENT STEP: '+meta.title+'\n'+(refine?'USER REFINEMENT: '+refine+'\n':'')+'Use prior approved outputs only as context; do not regenerate earlier steps.\nPRIOR APPROVED OUTPUTS:\n'+state.steps.slice(0,index).map((s,i)=>'STEP '+(i+1)+': '+String(s.output||'').slice(0,5000)).join('\n\n');
    if(index===2){
