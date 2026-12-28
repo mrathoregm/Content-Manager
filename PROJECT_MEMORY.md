@@ -344,3 +344,17 @@ Before adding another feature, verify the live Creator Autopilot with a signed-i
 - `creator-brain/index.ts`: planner is aware of the one-pass Guardian loop and `revise_content` action.
 - Validation: GitHub Actions run `52063640915` (commit `88b4957d35acc5b0f4ebb5288b25353f9af58be2`) completed successfully. Browser JS syntax checks and Deno type checks for both Edge Functions passed.
 - End-to-end behavior still awaits Gemini secret availability and a signed-in browser test. This loop is bounded and does not modify the Content Manager application source code itself.
+
+
+## Live API audit and Connections update — 2026-12-28
+
+- Rechecked the live Supabase project `qwcxqplvfnvgiljhnpqr` (Content manager, ap-south-1, ACTIVE_HEALTHY) and the main GitHub branch.
+- Live Edge Functions are ACTIVE: `creator-brain` v7, `video-job-control` v4, `manage-video-pipeline-secrets` v3, `manage-video-ai-keys` v3, `creator-ai` v30, and `video-runner-bridge` v4.
+- Queried Vault metadata only (never secret values). The only stored provider entries visible were owner-scoped Gemini, Groq and OpenRouter keys. Their actual validity and end-to-end response are not verified by metadata alone. No pipeline service credentials were found in the Vault name listing: Tavily, Serper, Cloudflare, Azure Speech, Pexels, Pixabay and Cloudinary still need owner-provided credentials if those optional paths are to be activated.
+- Updated `assets/js/ai-connections.js` to expose missing active-worker service credential fields for Pexels, Pixabay and Cloudinary, and clarified which optional services are not wired (Pollinations and Hugging Face automatic adapters). Existing Tavily, Serper, Cloudflare and Azure fields remain. Commit: `c7efaadb41807647675b17551a1a82d2258b63de`.
+- Provider API credentials cannot be created on the owner's behalf; the owner must create each free account/key and paste it into the authenticated Connections page. Keys must only be saved to Supabase Vault, never chat, Git, browser storage or workflow inputs. Add and verify one provider at a time.
+- Worker code supports Tavily -> Serper optional research fallbacks, Cloudflare FLUX behind explicit free-allocation confirmation, Edge TTS -> optional Azure Speech -> gTTS, Pexels -> Pixabay stock video, and optional Cloudinary preview storage behind explicit free-plan confirmation. These are not equivalent to AI video generation.
+- Social OAuth/publishing/analytics for YouTube and Meta remain deferred until the video pipeline and app are complete; no social credentials are present in the current active secret list.
+- Supabase live security issue check returned a warning: leaked-password protection is disabled. This contradicts the earlier user-reported enabled state; treat the live checker as the current observed state and verify/enable in Supabase Auth settings.
+- GitHub Actions validation for the Connections UI commit completed successfully. GitHub Pages deployment was still in progress at the time of this note; do not mark it deployed until a successful Pages run is observed.
+- No provider key was tested, no AI/video generation was triggered, and no paid/billing service was activated during this audit.
