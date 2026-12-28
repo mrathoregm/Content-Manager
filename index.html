@@ -363,6 +363,19 @@ h1,h2,h3,.brand b{font-family:'Plus Jakarta Sans',sans-serif;letter-spacing:-.02
  .uiLanguageWrap select{max-width:65px!important}
 }
 
+
+/* FIX: prevent the first workspace from being vertically centered in the viewport */
+.shell{align-items:start!important;min-height:100vh;min-height:100dvh}
+.main{align-self:start!important;margin:0 auto!important;min-height:0!important;padding-top:12px!important}
+#page-studio.active,#page-vault.active,#page-production.active,#page-social.active,#page-calendar.active,#page-approval.active{align-self:start!important;margin-top:0!important}
+.top{margin-top:0!important;margin-bottom:10px!important}
+@media(max-width:720px){
+ .shell{display:block!important;min-height:100dvh!important}
+ .main{display:block!important;align-self:auto!important;margin:0!important;padding-top:6px!important;padding-bottom:calc(88px + env(safe-area-inset-bottom))!important}
+ .top{margin-top:0!important;margin-bottom:7px!important}
+ #page-studio.active,#page-vault.active,#page-production.active,#page-social.active,#page-calendar.active,#page-approval.active{margin-top:0!important}
+}
+
 </style></head>
 <body>
 <div class="shell"><aside class="side" id="side"><div class="brand"><div class="logo"><div class="cm-logo-wrap"><img class="cm-brand-image" src="./icon.svg?v=4" alt="Content Manager logo"></div></div><div><b>Content Manager</b><small>CREATOR COMMAND CENTER</small></div></div>
