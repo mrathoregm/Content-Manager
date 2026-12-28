@@ -2,7 +2,7 @@
 // Free-tier provider keys are read from encrypted Supabase Vault at runtime.
 export type VideoAIRequest = {
   systemInstruction: string; prompt: string; generationConfig?: Record<string, unknown>;
-  validate?: (text: string) => string | null; maxProviders?: number; excludeProviders?: string[]; ownerId?: string;
+  validate?: (text: string) => string | null; maxProviders?: number; timeoutMs?: number; excludeProviders?: string[]; ownerId?: string;
 };
 type Provider = { id: string; kind: "gemini" | "openai"; key: string; baseUrl?: string; model: string; priority: number };
 type ProviderResult = { text: string; provider: string; model: string; usage: unknown; providersTried: string[] };
@@ -68,12 +68,12 @@ function configuredProviders(vaultProviders: VaultProvider[] = []): Provider[] {
   return providers.sort((a, b) => a.priority - b.priority || ["gemini", "groq", "openrouter"].indexOf(a.id) - ["gemini", "groq", "openrouter"].indexOf(b.id));
 }
 
-async function callProvider(provider: Provider, systemInstruction: string, prompt: string, generationConfig: Record<string, unknown> = {}) {
+async function callProvider(provider: Provider, systemInstruction: string, prompt: string, generationConfig: Record<string, unknown> = {}, timeoutMs = 28000) {
   if (provider.kind === "gemini") {
     const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(provider.model) + ":generateContent?key=" + encodeURIComponent(provider.key), {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ system_instruction: { parts: [{ text: systemInstruction }] }, contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig }),
-      signal: AbortSignal.timeout(28000)
+      signal: AbortSignal.timeout(timeoutMs)
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data?.error?.message || provider.id + " HTTP " + response.status);
@@ -107,7 +107,7 @@ export async function generateWithProviderChain(request: VideoAIRequest): Promis
     const label = provider.id + "/" + provider.model;
     tried.push(label);
     try {
-      let result = await callProvider(provider, request.systemInstruction, request.prompt, request.generationConfig || {});
+      let result = await callProvider(provider, request.systemInstruction, request.prompt, request.generationConfig || {}, request.timeoutMs || 28000);
       let issue = request.validate?.(result.text) || null;
       if (issue) {
         const repairPrompt = "Your previous response failed this validation: " + issue +
