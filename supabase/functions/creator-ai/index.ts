@@ -52,45 +52,42 @@ async function runTrendResearchInBackground(args: {
     try { sectionTitle = String(JSON.parse(siteContext)?.page_title || sectionTitle); } catch {}
     const query = [topic, niche, sectionTitle, "India"].filter(Boolean).join(" ").slice(0, 220);
     const feedUrl = "https://news.google.com/rss/search?q=" + encodeURIComponent(query) + "&hl=en-IN&gl=IN&ceid=IN:en";
-    let xml = "";
-    try {
-      const response = await fetch(feedUrl, { headers: { "User-Agent": "ContentManagerCreatorResearch/1.0" }, signal: AbortSignal.timeout(12000) });
-      if (response.ok) xml = await response.text();
-    } catch (error) { console.warn("Topic-specific news feed unavailable:", String(error)); }
-    const topicTokens = topic.toLowerCase().split(/[^a-z0-9\u0900-\u097f]+/).filter((word) => word.length >= 3);
+    // Run RSS and Tavily together; the slowest search no longer blocks the other.
+    const [rssResult, tavilyResult] = await Promise.all([
+      (async () => {
+        try {
+          const response = await fetch(feedUrl, { headers: { "User-Agent": "ContentManagerCreatorResearch/1.0" }, signal: AbortSignal.timeout(5500) });
+          return response.ok ? await response.text() : "";
+        } catch (error) { console.warn("Topic-specific news feed unavailable:", String(error)); return ""; }
+      })(),
+      (async () => {
+        try {
+          const tavilyHeaders: Record<string,string> = { "Content-Type": "application/json" };
+          const tavilyKey = Deno.env.get("TAVILY_API_KEY");
+          if (tavilyKey) tavilyHeaders["Authorization"] = "Bearer " + tavilyKey;
+          else tavilyHeaders["X-Tavily-Access-Mode"] = "keyless";
+          const response = await fetch("https://api.tavily.com/search", {
+            method: "POST", headers: tavilyHeaders,
+            body: JSON.stringify({ query, search_depth: "basic", topic: "general", max_results: 5, include_answer: false, include_raw_content: false }),
+            signal: AbortSignal.timeout(5500),
+          });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok || !Array.isArray(data.results)) return [];
+          return data.results.filter((item:any) => item && typeof item.title === "string" && typeof item.url === "string")
+            .map((item:any) => ({ title:item.title, url:item.url, content:String(item.content||"").slice(0,650), score:Number(item.score||0), published:item.published_date||"", source_type:"web_search" }))
+            .slice(0,5);
+        } catch (error) { console.warn("Tavily web search failed:", String(error)); return []; }
+      })(),
+    ]);
+    const topicTokens = topic.toLowerCase().split(/[^a-z0-9\\u0900-\\u097f]+/).filter((word) => word.length >= 3);
     const freshCutoff = Date.now() - 90 * 24 * 60 * 60 * 1000;
-    const rssSources: Array<{title:string;url:string;published?:string;content?:string;score?:number;source_type:string}> = parseFeed(xml).filter((item) => {
+    const rssSources = parseFeed(rssResult).filter((item) => {
       const title = item.title.toLowerCase();
       const relevant = !topicTokens.length || topicTokens.some((word) => title.includes(word));
       const publishedAt = Date.parse(item.published);
       return relevant && (!Number.isFinite(publishedAt) || publishedAt >= freshCutoff);
-    }).slice(0, 8).map((item) => ({ title: item.title, url: item.url, published: item.published, content: "", score: 0, source_type: "news_rss" }));
-    // Tavily general web search. Keyless mode is rate-limited; an owner can
-    // later add TAVILY_API_KEY as a server-side Supabase Edge Function secret.
-    let webSources: Array<{title:string;url:string;published?:string;content?:string;score?:number;source_type:string}> = [];
-    try {
-      const tavilyHeaders: Record<string,string> = { "Content-Type": "application/json" };
-      const tavilyKey = Deno.env.get("TAVILY_API_KEY");
-      if (tavilyKey) tavilyHeaders["Authorization"] = "Bearer " + tavilyKey;
-      else tavilyHeaders["X-Tavily-Access-Mode"] = "keyless";
-      const tavilyResponse = await fetch("https://api.tavily.com/search", {
-        method: "POST",
-        headers: tavilyHeaders,
-        body: JSON.stringify({ query, search_depth: "basic", topic: "general", max_results: 8, include_answer: false, include_raw_content: false }),
-        signal: AbortSignal.timeout(14000),
-      });
-      const tavilyData = await tavilyResponse.json().catch(() => ({}));
-      if (tavilyResponse.ok && Array.isArray(tavilyData.results)) {
-        webSources = tavilyData.results
-          .filter((item:any) => item && typeof item.title === "string" && typeof item.url === "string")
-          .map((item:any) => ({ title:item.title, url:item.url, content:String(item.content||"").slice(0,900), score:Number(item.score||0), published:item.published_date||"", source_type:"web_search" }))
-          .slice(0,8);
-      } else {
-        console.warn("Tavily web search unavailable; retaining RSS fallback:", tavilyData?.detail || tavilyData?.message || tavilyResponse.status);
-      }
-    } catch (error) {
-      console.warn("Tavily web search failed; retaining RSS fallback:", String(error));
-    }
+    }).slice(0, 5).map((item) => ({ title: item.title, url: item.url, published: item.published, content: "", score: 0, source_type: "news_rss" }));
+    const webSources = tavilyResult;
     const sources = [...webSources, ...rssSources].filter((item,index,all) => all.findIndex(other => other.url === item.url) === index).slice(0,14);
     const feedText = sources.length
       ? "CURRENT TOPIC-SPECIFIC WEB SEARCH AND NEWS RESULTS. Treat snippets as evidence to inspect, not unquestionable facts; cite URLs and dates. These results do not prove social-platform rankings:\\n" + sources.map((item) => "- [" + item.source_type + "] " + item.title + " | " + item.url + " | " + (item.published || "date not supplied") + (item.content ? " | " + item.content : "")).join("\\n")
@@ -103,7 +100,9 @@ async function runTrendResearchInBackground(args: {
       ownerId,
       systemInstruction: "You are the research agent inside Content Manager. Write clear natural Hindi. Use only supplied source leads; distinguish verified facts, interpretation and original ideas. Never invent sources or claim social virality without evidence.",
       prompt,
-      generationConfig: { temperature: 0.55, maxOutputTokens: 4200 },
+      generationConfig: { temperature: 0.35, maxOutputTokens: 1900 },
+      maxProviders: 3,
+      timeoutMs: 8000,
       validate: (candidate) => candidate.trim().length < 120 ? "The research report is incomplete. Include current signals, creator relevance, original video ideas, risks and source URLs." : null,
     });
     const output = generated.text;
