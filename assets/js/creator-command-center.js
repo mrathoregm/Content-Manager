@@ -112,7 +112,7 @@
   return typeof result.output==='string'?result.output:JSON.stringify(result.output||result,null,2);
  }
  async function runStep(index,refine=''){
-  if(running)return;const step=state.steps[index],meta=STEPS[index];
+  if(running)return;state.active=index;const step=state.steps[index],meta=STEPS[index];
   const topicBrief=state.topic.trim()||'No manual topic was supplied. Discover a current, relevant topic for a Hindi/Hinglish creator and Indian audience; choose a focused original angle and clearly identify the sources used.';
   if(index>0&&state.steps.slice(0,index).some(previous=>previous.status!=='done')){notify('Approve previous steps first');return}
   running=true;step.status='running';if(index===0)step.output='Searching current India-facing trends and source signals…';renderStudio();
