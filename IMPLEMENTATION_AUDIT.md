@@ -195,3 +195,28 @@ No social-platform keys are requested at this stage.
 - Supabase Edge Functions `video-job-control` and `video-runner-bridge` are ACTIVE version 4. The private storage bucket remains private, 50 MiB per file, and accepts `audio/wav`.
 - **Billing/availability caveats:** Puter uses a user-pays model: each user's free allowance may be followed by paid usage. It is not an unlimited permanent ₹0 guarantee. OpenAI currently marks `gpt-4o-mini-tts` deprecated with shutdown scheduled for 2027-01-06; the UI displays this warning. ElevenLabs usage through Puter is also subject to the user's Puter allowance/billing.
 - No real voice generation or provider API test was run. The code, FFmpeg full-track merge, and deployment are verified; the first live Puter sign-in/generation/upload test remains pending owner action.
+
+
+## Live API inventory — 2026-12-28
+
+### Verified backend inventory
+- Supabase project `qwcxqplvfnvgiljhnpqr` is ACTIVE_HEALTHY in Mumbai; six relevant Edge Functions are ACTIVE (creator-brain v7, creator-ai v30, video-job-control v4, video-runner-bridge v4, manage-video-ai-keys v3, manage-video-pipeline-secrets v3).
+- Vault metadata query found only owner-scoped Gemini, Groq and OpenRouter entries. This proves stored entries exist, not that their credentials are valid. No optional pipeline service key names were present in the metadata result.
+- The worker source contains adapters for Tavily/Serper research, Cloudflare FLUX, Azure Speech F0 fallback, Pexels/Pixabay stock footage and Cloudinary preview upload. Each is optional and needs the corresponding owner key(s); Cloudflare/Cloudinary require explicit free-budget confirmation.
+- Connections UI now exposes Pexels, Pixabay and Cloudinary fields alongside existing Tavily, Serper, Cloudflare and Azure fields. Pollinations and Hugging Face remain unrequested because their automatic adapters are not active. UI commit: `c7efaadb41807647675b17551a1a82d2258b63de`.
+
+### API onboarding order (₹0-first)
+1. Tavily — first choice for stronger research; free tier currently advertises 1,000 credits/month without a card. Keep fallback and stop before any paid plan/overage. [Official pricing](https://www.tavily.com/pricing).
+2. Pexels — free stock-video source; default limit 200 requests/hour and 20,000/month, with required source/photographer attribution. [Docs](https://www.pexels.com/api/documentation/).
+3. Pixabay — free stock-video source; default 100 requests/60 seconds, cache search results for 24 hours and download assets to our storage rather than permanently hotlinking. [Docs](https://pixabay.com/api/docs/).
+4. Azure Speech F0 — optional voice fallback; free tier advertises 0.5M neural TTS characters/month. [Pricing](https://azure.microsoft.com/en-in/pricing/details/speech/).
+5. Cloudflare Workers AI — optional image generation; 10,000 Neurons/day free allocation, hard stop at quota; some models require billing. [Pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/).
+6. Cloudinary — optional previews; 25 monthly credits, no card on Free. Keep disabled until owner confirms usage budget. [Pricing](https://cloudinary.com/pricing).
+7. Serper — optional second search provider only if free quota/account is confirmed; do not enable paid overage.
+
+### Not yet ready / deliberately deferred
+- Pollinations and Hugging Face automatic adapters are not wired; do not request their keys now.
+- YouTube and Meta OAuth, publishing, analytics and comments are not yet implemented/verified. Keep for the later social-integration phase.
+- Supabase issue check reported leaked-password protection disabled (warning); recheck Auth settings and enable before inviting additional users.
+- The owner must create provider accounts and supply keys. No secret values are stored in GitHub or this audit. Test each key through the authenticated manager before marking it connected.
+- UI validation passed for the 2026-12-28 Connections change; GitHub Pages deployment status must be checked separately. No real API test or media job was run.
