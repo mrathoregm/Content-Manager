@@ -58,7 +58,7 @@
   const active=state.steps[state.active]||state.steps[0],meta=STEPS[state.active];
   root.innerHTML=`
    <div class="cm-shell-card">
-    <div class="cm-topic-panel"><div class="cm-topic-copy"><div class="eyebrow">OPTIONAL CREATOR INPUT</div><b>What would you like to create?</b><small>Leave this empty and AI will discover a relevant topic. Add your own idea whenever you want.</small></div><div class="cm-topic-field"><span aria-hidden="true">✦</span><input id="cmPipelineTopic" aria-label="Optional video idea or topic" placeholder="Optional — type your video idea or topic…" value="${esc(state.topic)}"></div><div class="cm-topic-meta"><span>Manual topic is optional</span><span class="cm-tag">${state.steps.filter(x=>x.status==='done').length}/5 Approved</span></div><label class="cm-auto-approve"><input id="cmAutoApprove" type="checkbox" ${state.autoApprove?'checked':''}> Auto-approve completed stages</label></div>
+    <div class="cm-topic-panel"><div class="cm-topic-copy"><div class="eyebrow">OPTIONAL CREATOR INPUT</div><b>What would you like to create?</b><small>Leave this empty and AI will discover a relevant topic. Add your own idea whenever you want.</small></div><div class="cm-topic-field"><span aria-hidden="true">✦</span><input id="cmPipelineTopic" aria-label="Optional video idea or topic" placeholder="Enter a topic or leave blank for AI discovery…" value="${esc(state.topic)}"></div><button type="button" class="btn" id="cmRunTopic" ${running?"disabled":""}>${running&&state.active===0?"Searching…":"▶ Run topic search"}</button><div class="cm-topic-meta"><span>Manual topic is optional</span><span class="cm-tag">${state.steps.filter(x=>x.status==='done').length}/5 Approved</span></div><label class="cm-auto-approve"><input id="cmAutoApprove" type="checkbox" ${state.autoApprove?'checked':''}> Auto-approve completed stages</label></div>
     <div class="cm-step-index" style="margin-top:14px">${STEPS.map((s,i)=>`<button type="button" data-step-index="${i}" class="${i===state.active?'active':''}" style="--step:${s.color}"><b>0${i+1} · ${s.short}</b><small>${statusLabel(state.steps[i])} · Run</small></button>`).join('')}</div>
    </div>
    <article class="cm-step-card" style="--step:${meta.color}">
@@ -83,7 +83,8 @@
    <div class="cm-shell-card" style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap"><span class="muted" style="font-size:10px">Progress · ${Math.round(state.steps.filter(x=>x.status==='done').length/5*100)}%</span><span class="cm-tag">${state.auto?'Auto-Pilot Active':'Manual Review'}</span></div>`;
   
   $('cmAutoApprove').addEventListener('change',async e=>{state.autoApprove=!!e.target.checked;await persistState();renderStudio();notify(state.autoApprove?'Auto-approval enabled for completed stages.':'Manual approval required for each stage.')});$('cmPipelineTopic').addEventListener('change',e=>{const next=e.target.value.trim();if(next!==state.topic){state.topic=next;state.active=0;state.steps.forEach(step=>{if(step.output){step.status='stale';step.approvedAt=null}});setTimeout(renderStudio,0)}persistState().catch(err=>notify(err.message))});
-  root.querySelectorAll('[data-step-index]').forEach(b=>b.addEventListener('click',()=>showStep(Number(b.dataset.stepIndex))));
+  root.querySelectorAll('[data-step-index]').forEach(b=>b.addEventListener('click',()=>runStep(Number(b.dataset.stepIndex),'')));
+  $('cmRunTopic').onclick=async()=>{state.topic=$('cmPipelineTopic').value.trim();state.active=0;state.steps.forEach((step,i)=>{if(i>0&&step.output){step.status='stale';step.approvedAt=null}});await persistState().catch(()=>{});await runStep(0,'')};
   $('cmPrevStep').onclick=()=>showStep(state.active-1);
   $('cmNextStep').onclick=()=>showStep(state.active+1);
   const stepCard=root.querySelector('.cm-step-card');
@@ -115,7 +116,7 @@
   if(running)return;state.active=index;const step=state.steps[index],meta=STEPS[index];
   const topicBrief=state.topic.trim()||'No manual topic was supplied. Discover a current, relevant topic for a Hindi/Hinglish creator and Indian audience; choose a focused original angle and clearly identify the sources used.';
   if(index>0&&state.steps.slice(0,index).some(previous=>previous.status!=='done')){notify('Approve previous steps first');return}
-  running=true;step.status='running';if(index===0)step.output='Searching current India-facing trends and source signals…';renderStudio();
+  running=true;step.status='running';step.message=index===0?'Connecting to trend sources…':'Preparing AI stage…';step.updatedAt=new Date().toISOString();if(index===0)step.output='Searching current India-facing trends and source signals…';renderStudio();
   try{
    const context='CREATOR TOPIC: '+topicBrief+'\nCURRENT STEP: '+meta.title+'\n'+(refine?'USER REFINEMENT: '+refine+'\n':'')+'Use prior approved outputs only as context; do not regenerate earlier steps.\nPRIOR APPROVED OUTPUTS:\n'+state.steps.slice(0,index).map((s,i)=>'STEP '+(i+1)+': '+String(s.output||'').slice(0,5000)).join('\n\n');
    if(index===2){
