@@ -288,6 +288,9 @@
  function mount(){
   if(!$('cmCreatorStudio')||!$('cmApiVault'))return;
   $('cmAutoRunAll').onclick=runAll;
+  // Paint the first workspace immediately; hydrate saved state in the background.
+  // This prevents an empty first screen while Supabase is resolving the session/settings.
+  renderStudio();
   loadState().then(renderStudio).catch(e=>{renderStudio();notify(e.message||'Could not load pipeline')});
   renderVault();loadVault();
  }
