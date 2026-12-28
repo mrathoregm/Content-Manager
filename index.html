@@ -677,8 +677,8 @@ async function runCreatorAI(action,topic,excludeProviders=[]){
    const jobId=data?.job_id;
    if(!jobId)throw new Error('Research job did not start correctly. Please retry.');
    const startedAt=Date.now();
-   while(Date.now()-startedAt<140000){
-    await new Promise(resolve=>setTimeout(resolve,2500));
+   while(Date.now()-startedAt<90000){
+    await new Promise(resolve=>setTimeout(resolve,1000));
     const {data:job,error:pollError}=await db.from('agent_runs').select('status,output,error_message').eq('id',jobId).eq('owner_id',user.id).maybeSingle();
     if(pollError)throw new Error('Could not check research progress: '+pollError.message);
     if(!job)throw new Error('Research job was not found in your account.');
